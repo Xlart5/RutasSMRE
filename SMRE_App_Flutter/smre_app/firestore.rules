@@ -1,0 +1,100 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function rol() {
+      return perfil().rol;
+    }
+
+    function esAdministrador() {
+      return autenticado() && rol() == 'administrador';
+    }
+
+    function esMonitorizador() {
+      return autenticado() && (rol() == 'monitorizador' || rol() == 'administrador');
+    }
+
+    function esChofer() {
+      return autenticado() && rol() == 'chofer';
+    }
+
+    function esDuenoDeRuta(rutaData) {
+      return esChofer() && rutaData.choferId == request.auth.uid;
+    }
+
+    // --- usuarios: cada quien lee su propio perfil; solo admin lee/edita todo ---
+    match /usuarios/{uid} {
+      allow read: if autenticado() && (request.auth.uid == uid || esMonitorizador());
+      allow update: if autenticado() && request.auth.uid == uid
+                    // un chofer no puede auto-asignarse rol ni municipio
+                    && request.resource.data.rol == resource.data.rol
+                    && request.resource.data.municipioAsignado == resource.data.municipioAsignado;
+      // Auto-registro seguro (primer ingreso con Google): solo el propio uid
+      // y solo con rol chofer; el admin cambia el rol después si hace falta.
+      allow create: if autenticado() && request.auth.uid == uid
+                    && request.resource.data.rol == 'chofer'
+                    && request.resource.data.uid == request.auth.uid;
+      allow write: if esAdministrador();
+    }
+
+    // --- rutas: el chofer solo ve/edita la suya; monitor/admin ven todas ---
+    match /rutas/{rutaId} {
+      allow read: if esMonitorizador() || esDuenoDeRuta(resource.data);
+      allow create: if esAdministrador();
+      allow update: if esMonitorizador() || esDuenoDeRuta(resource.data);
+      allow delete: if esAdministrador();
+
+      match /puntos_gps/{puntoId} {
+        allow read: if esMonitorizador() ||
+                     (esChofer() && get(/databases/$(database)/documents/rutas/$(rutaId)).data.choferId == request.auth.uid);
+        allow create: if esChofer() &&
+                     get(/databases/$(database)/documents/rutas/$(rutaId)).data.choferId == request.auth.uid;
+        allow delete: if esAdministrador();
+      }
+    }
+
+    // --- maletas electorales ---
+    match /maletas_electorales/{maletaId} {
+      allow read: if autenticado();
+      allow update: if esChofer() || esMonitorizador();
+      allow create, delete: if esAdministrador();
+    }
+
+    // --- recintos electorales: catálogo, solo admin escribe ---
+    match /recintos_electorales/{recintoId} {
+      allow read: if autenticado();
+      allow write: if esAdministrador();
+    }
+
+    // --- alertas: monitor/admin gestionan; Cloud Functions crea con admin SDK (bypassa reglas) ---
+    match /alertas/{alertaId} {
+      allow read, update: if esMonitorizador();
+      allow create: if esMonitorizador() || esChofer();
+    }
+
+    // --- eventos QR: bitácora de escaneos offline-first (audit log) ---
+    // El chofer crea (desde la cola local al sincronizar) y consulta los suyos;
+    // monitor/admin ven todos. Inmutables tras su creación (auditoría).
+    match /eventos_qr/{eventoId} {
+      allow read: if esMonitorizador() ||
+                   (autenticado() && resource.data.operadorId == request.auth.uid);
+      allow create: if autenticado() && request.resource.data.operadorId == request.auth.uid;
+      allow update, delete: if esAdministrador();
+    }
+
+    // --- config: parámetros del sistema (generaciones de reinicio, etc.) ---
+    match /config/{docId} {
+      allow read: if autenticado();
+      allow write: if esAdministrador();
+    }
+  }
+}

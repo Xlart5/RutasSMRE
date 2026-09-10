@@ -1,0 +1,66 @@
+name: smre
+description: Sistema de Monitoreo y Rutas Electorales (SMRE) - TED Cochabamba
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+  # Estado
+  flutter_riverpod: ^2.5.1
+
+  # Navegación
+  go_router: ^14.2.0
+
+  # Firebase
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.0
+  cloud_firestore: ^5.4.0
+  firebase_messaging: ^15.1.0
+
+  # Inicio de sesión con cuenta Google (encargados de bus)
+  google_sign_in: ^6.2.1
+
+  # Geolocalización y background
+  geolocator: ^13.0.1
+  permission_handler: ^11.3.1
+  workmanager: ^0.10.9
+
+  # Offline / almacenamiento local
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  connectivity_plus: ^6.0.5
+
+  # Mapas
+  google_maps_flutter: ^2.9.0
+  google_maps_webservice: ^0.0.20-nightly
+
+  # Escaneo QR / código de barras
+  mobile_scanner: ^5.2.3
+  image_picker: ^1.1.0
+
+  # Utilidades
+  uuid: ^4.5.1
+  intl: ^0.19.0
+  fl_chart: ^0.69.0
+  url_launcher: ^6.3.0
+  http: ^0.13.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  hive_generator: ^2.0.1
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

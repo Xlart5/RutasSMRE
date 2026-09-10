@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "203714325474",
+    "project_id": "proyecto-rutas-35668",
+    "storage_bucket": "proyecto-rutas-35668.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:203714325474:android:0f1369d991fe18f95fa7bb",
+        "android_client_info": {
+          "package_name": "com.example.proyecto_rutas"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA94bOxu19qLfJ4a88jprme9cCeW3q2v-Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:203714325474:android:f0d0e558e487d1765fa7bb",
+        "android_client_info": {
+          "package_name": "com.example.smre"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA94bOxu19qLfJ4a88jprme9cCeW3q2v-Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

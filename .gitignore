@@ -1,0 +1,44 @@
+# Flutter / Dart (aplica al proyecto anidado en SMRE_App_Flutter/)
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/Generated.xcconfig
+**/flutter_export_environment.sh
+**/*.g.dart
+
+# Android
+**/local.properties
+**/*.jks
+**/*.keystore
+**/key.properties
+**/.gradle/
+
+# iOS / macOS
+**/Pods/
+**/DerivedData/
+*.xcuserdata
+
+# Firebase local
+.firebase/
+firestore-debug.log
+ui-debug.log
+firebase-debug*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Sistema operativo
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Temporales
+*.tmp
+*.log
+
+# Paquetes duros redundantes
+*.zip
