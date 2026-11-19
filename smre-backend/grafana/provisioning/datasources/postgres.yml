@@ -1,0 +1,18 @@
+apiVersion: 1
+
+datasources:
+  - name: SMRE PostGIS
+    uid: smre-pg
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    database: smre_db
+    user: smre_admin
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1500
+      timescaledb: false
+    isDefault: true
+    editable: true

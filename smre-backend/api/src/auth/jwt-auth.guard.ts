@@ -1,0 +1,45 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { KeycloakTokenService } from './keycloak-token.service';
+import { IS_PUBLIC_KEY } from './public.decorator';
+
+/**
+ * Guard global: exige un Bearer token válido de Keycloak en todos los
+ * endpoints HTTP, salvo los marcados con @Public().
+ * Se puede desactivar con AUTH_ENABLED=false (útil en desarrollo).
+ */
+@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly keycloak: KeycloakTokenService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (process.env.AUTH_ENABLED !== 'true') return true;
+
+    // Los WebSockets se autentican en GpsGateway.handleConnection
+    if (context.getType() !== 'http') return true;
+
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+
+    const req = context.switchToHttp().getRequest();
+    const header = req.headers?.authorization || '';
+    const token = String(header).replace(/^Bearer\s+/i, '').trim();
+    if (!token) {
+      throw new UnauthorizedException('Token requerido');
+    }
+
+    req.user = await this.keycloak.verificar(token);
+    return true;
+  }
+}

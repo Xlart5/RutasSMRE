@@ -1,0 +1,37 @@
+{
+  "name": "smre-api",
+  "version": "1.0.0",
+  "description": "SMRE Backend API - Sistema de Monitoreo y Rutas Electorales",
+  "main": "dist/main",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main",
+    "dev": "nest start --watch"
+  },
+  "dependencies": {
+    "@nestjs/common": "^10.0.0",
+    "@nestjs/core": "^10.0.0",
+    "@nestjs/platform-express": "^10.0.0",
+    "@nestjs/platform-socket.io": "^10.0.0",
+    "@nestjs/websockets": "^10.0.0",
+    "@nestjs/config": "^3.0.0",
+    "reflect-metadata": "^0.1.13",
+    "rxjs": "^7.8.0",
+    "pg": "^8.11.0",
+    "ioredis": "^5.3.0",
+    "class-validator": "^0.14.0",
+    "class-transformer": "^0.5.0",
+    "socket.io": "^4.7.5",
+    "qrcode": "^1.5.4",
+    "minio": "^8.0.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^10.0.0",
+    "@nestjs/schematics": "^10.0.0",
+    "typescript": "^5.0.0",
+    "ts-node": "^10.9.0",
+    "@types/node": "^20.0.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/multer": "^1.4.12"
+  }
+}

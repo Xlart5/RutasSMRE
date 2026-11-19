@@ -1,0 +1,341 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "R² promedio del modelo ETA",
+      "description": "Coeficiente de determinación promedio de la regresión distancia vs tiempo. Cercano a 1 indica un avance constante y predicción fiable.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT round(avg(eta_r2)::numeric, 4) AS value\nFROM v_prediccion_chofer\nWHERE eta_r2 IS NOT NULL"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.6 },
+              { "color": "green", "value": 0.85 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Choferes con modelo válido",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)::int AS value\nFROM v_prediccion_chofer\nWHERE eta_beta1_km_min > 0"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "ETA promedio a 30 km (min)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT round(avg(eta_minutos_a_30km)::numeric, 1) AS value\nFROM v_prediccion_chofer\nWHERE eta_minutos_a_30km > 0"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "purple" },
+          "unit": "m",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Baterías cerca del umbral crítico",
+      "description": "Choferes cuyo minuto estimado para llegar al 15 % de batería es menor o igual a 30 minutos.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)::int AS value\nFROM v_prediccion_chofer\nWHERE min_estimado_bateria_15pct IS NOT NULL\n  AND min_estimado_bateria_15pct <= 30"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 3 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Distancia real PostGIS vs recta de regresión (ETA)",
+      "description": "La recta se ajusta con regr_slope/regr_intercept sobre la distancia acumulada (km) y el tiempo (min). La pendiente es la velocidad efectiva de avance.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH base AS (\n  SELECT\n    timestamp_evento AS \"time\",\n    t_minutos,\n    distancia_acum_km\n  FROM v_recorrido_metricas\n  WHERE $__timeFilter(timestamp_evento)\n    AND (${chofer_id:sqlstring} = 'ALL' OR chofer_id::text = ${chofer_id:sqlstring})\n),\ncoef AS (\n  SELECT\n    regr_slope(distancia_acum_km, t_minutos)     AS b1,\n    regr_intercept(distancia_acum_km, t_minutos) AS b0,\n    regr_r2(distancia_acum_km, t_minutos)        AS r2\n  FROM base\n)\nSELECT\n  b.\"time\",\n  b.distancia_acum_km AS \"Distancia real PostGIS (km)\",\n  (c.b0 + c.b1 * b.t_minutos) AS \"Recta regresión MCO (km)\"\nFROM base b\nCROSS JOIN coef c\nORDER BY b.\"time\" ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Recta regresión MCO (km)" },
+            "properties": [{ "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "calcs": ["lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Batería real vs proyección lineal de descarga",
+      "description": "Regresión del porcentaje de batería contra el tiempo de operación. La intersección con la línea de 15 % anticipa la alerta de batería baja.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH base_bat AS (\n  SELECT\n    timestamp_evento AS \"time\",\n    t_minutos,\n    bateria_pct::float8 AS bateria\n  FROM v_recorrido_metricas\n  WHERE $__timeFilter(timestamp_evento)\n    AND bateria_pct IS NOT NULL\n    AND (${chofer_id:sqlstring} = 'ALL' OR chofer_id::text = ${chofer_id:sqlstring})\n),\ncoef_bat AS (\n  SELECT\n    regr_slope(bateria, t_minutos)     AS b1,\n    regr_intercept(bateria, t_minutos) AS b0\n  FROM base_bat\n)\nSELECT\n  b.\"time\",\n  b.bateria AS \"Batería real (%)\",\n  (c.b0 + c.b1 * b.t_minutos) AS \"Tendencia lineal de descarga (%)\",\n  15.0 AS \"Umbral crítico alerta (15%)\"\nFROM base_bat b\nCROSS JOIN coef_bat c\nORDER BY b.\"time\" ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 15 }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Tendencia lineal de descarga (%)" },
+            "properties": [{ "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "calcs": ["lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Predicción consolidada por chofer (MCO)",
+      "description": "ETA proyectado a 30 km, minuto crítico de batería (15 %) y pendiente de velocidad. Valores calculados por PostgreSQL con regr_slope/regr_intercept/regr_r2.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 14 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  chofer_id::text AS \"chofer\",\n  muestras,\n  round(distancia_actual_km::numeric, 3) AS \"distancia actual (km)\",\n  round(eta_minutos_a_30km::numeric, 1) AS \"ETA a 30 km (min)\",\n  round(eta_r2::numeric, 4) AS \"R² ETA\",\n  round(min_estimado_bateria_15pct::numeric, 1) AS \"minuto crítico batería 15%\",\n  round(bat_r2::numeric, 4) AS \"R² batería\",\n  round(vel_pendiente_kmh_min::numeric, 2) AS \"pendiente velocidad (km/h/min)\",\n  round(vel_r2::numeric, 4) AS \"R² velocidad\",\n  ultima_lectura AS \"última lectura\"\nFROM v_prediccion_chofer\nORDER BY eta_minutos_a_30km ASC NULLS LAST"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "ETA a 30 km (min)" },
+            "properties": [{ "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "gradient" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "minuto crítico batería 15%" },
+            "properties": [{ "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "gradient" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "R² ETA" },
+            "properties": [{ "id": "unit", "value": "percentunit" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "R² batería" },
+            "properties": [{ "id": "unit", "value": "percentunit" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "R² velocidad" },
+            "properties": [{ "id": "unit", "value": "percentunit" }]
+          }
+        ]
+      }
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["smre", "regresion", "prediccion"],
+  "templating": {
+    "list": [
+      {
+        "name": "chofer_id",
+        "label": "Chofer",
+        "type": "query",
+        "datasource": { "type": "postgres", "uid": "smre-pg" },
+        "definition": "SELECT DISTINCT chofer_id::text FROM puntos_gps ORDER BY 1",
+        "query": "SELECT DISTINCT chofer_id::text FROM puntos_gps ORDER BY 1",
+        "refresh": 2,
+        "includeAll": true,
+        "allValue": "ALL",
+        "multi": false,
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "options": []
+      }
+    ]
+  },
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "SMRE — Predicción y Regresión Lineal",
+  "uid": "smre-predictivo",
+  "version": 1,
+  "weekStart": ""
+}

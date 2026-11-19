@@ -1,0 +1,439 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Choferes activos (últimos 5 min)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(DISTINCT chofer_id)::int AS value\nFROM puntos_gps\nWHERE timestamp_evento >= now() - interval '5 minutes'"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "green" },
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Puntos GPS (24 h)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)::int AS value\nFROM puntos_gps\nWHERE timestamp_evento >= now() - interval '24 hours'"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Alertas abiertas",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)::int AS value\nFROM alertas\nWHERE estado = 'abierta'"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Precisión GPS promedio (5 min)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT round(avg(precision_metros)::numeric, 1) AS value\nFROM puntos_gps\nWHERE timestamp_evento >= now() - interval '5 minutes'\n  AND precision_metros IS NOT NULL"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 30 },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Puntos GPS por minuto (frecuencia de captura ~0.3 s)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  $__timeGroupAlias(timestamp_evento,'1m'),\n  count(*)::int AS \"puntos\"\nFROM puntos_gps\nWHERE $__timeFilter(timestamp_evento)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "gradientMode": "opacity",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Velocidad promedio y tendencia por regresión lineal",
+      "description": "La línea recta se calcula con regr_intercept/regr_slope de PostgreSQL sobre la ventana visible. Una pendiente negativa sostenida anticipa una detención del vehículo.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  $__timeGroupAlias(timestamp_evento,'1m'),\n  avg(velocidad_kmh) AS \"velocidad promedio\"\nFROM puntos_gps\nWHERE $__timeFilter(timestamp_evento)\nGROUP BY 1\nORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH b AS (\n  SELECT velocidad_kmh, EXTRACT(EPOCH FROM timestamp_evento) AS te\n  FROM puntos_gps\n  WHERE $__timeFilter(timestamp_evento)\n), c AS (\n  SELECT min(te) AS t0 FROM b\n), coef AS (\n  SELECT regr_intercept(velocidad_kmh, te - c.t0) AS a,\n         regr_slope(velocidad_kmh, te - c.t0) AS m\n  FROM b, c\n)\nSELECT to_timestamp(te) AS time,\n       a + m * (te - c.t0) AS \"tendencia (regresión)\"\nFROM b, c, coef\nORDER BY te"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "unit": "velocitykmh"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "tendencia (regresión)" },
+            "properties": [{ "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Alertas por tipo (7 días)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 13 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT tipo AS \"tipo\", count(*)::int AS \"total\"\nFROM alertas\nWHERE creada_en >= now() - interval '7 days'\nGROUP BY tipo\nORDER BY total DESC"
+        }
+      ],
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "piechart",
+      "title": "Alertas por severidad (7 días)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 13 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT severidad AS \"severidad\", count(*)::int AS \"total\"\nFROM alertas\nWHERE creada_en >= now() - interval '7 days'\nGROUP BY severidad"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "values": ["value"] },
+        "pieType": "donut",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "alta" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "baja" },
+            "properties": [{ "id": "color", "value": { "fixedColor": "blue", "mode": "fixed" } }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Precisión GPS promedio (metros, menor es mejor)",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 13 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  $__timeGroupAlias(timestamp_evento,'1m'),\n  avg(precision_metros) AS \"precisión (m)\"\nFROM puntos_gps\nWHERE $__timeFilter(timestamp_evento)\n  AND precision_metros IS NOT NULL\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "purple" },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 30 },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Tendencia de velocidad por chofer — regresión lineal (60 min)",
+      "description": "Pendiente = cambio de velocidad en km/h por minuto (regr_slope). r² indica qué tan confiable es la recta (1 = ajuste perfecto). Pendientes negativas fuertes anticipan detenciones.",
+      "datasource": { "type": "postgres", "uid": "smre-pg" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 21 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH b AS (\n  SELECT chofer_id, velocidad_kmh, timestamp_evento,\n         EXTRACT(EPOCH FROM timestamp_evento) AS te\n  FROM puntos_gps\n  WHERE timestamp_evento >= now() - interval '60 minutes'\n), r AS (\n  SELECT chofer_id, velocidad_kmh, timestamp_evento,\n         te - min(te) OVER (PARTITION BY chofer_id) AS t\n  FROM b\n)\nSELECT chofer_id::text AS \"chofer\",\n       count(*)::int AS \"muestra\",\n       max(timestamp_evento) AS \"último punto\",\n       round((array_agg(velocidad_kmh ORDER BY timestamp_evento DESC))[1]::numeric, 1) AS \"vel. actual (km/h)\",\n       round((regr_slope(velocidad_kmh, t) * 60)::numeric, 2) AS \"pendiente km/h/min\",\n       round(regr_r2(velocidad_kmh, t)::numeric, 3) AS \"r²\"\nFROM r\nGROUP BY chofer_id\nHAVING count(*) >= 5\nORDER BY \"pendiente km/h/min\" ASC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [{ "desc": false, "displayName": "pendiente km/h/min" }],
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "pendiente km/h/min" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "gradient" } },
+              { "id": "color", "value": { "mode": "continuous-RdYlGr", "fixedColor": "green" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "r²" },
+            "properties": [{ "id": "unit", "value": "percentunit" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "text",
+      "title": "Cómo leer la regresión lineal",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 30 },
+      "options": {
+        "mode": "markdown",
+        "content": "### Regresión lineal aplicada al monitoreo electoral\n\nEl sistema ajusta una recta por mínimos cuadrados (`regr_slope`, `regr_intercept`, `regr_r2` de PostgreSQL) sobre los puntos GPS recientes de cada chofer:\n\n- **Velocidad vs. tiempo:** la pendiente (km/h por minuto) indica si el vehículo acelera o se detiene. Si es negativa y el r² es alto, el modelo estima el **tiempo hasta la detención**.\n- **Latitud/longitud vs. tiempo:** permite **predecir la próxima posición** del vehículo y compararla con la ruta asignada, detectando desvíos incluso durante cortes de señal.\n- **r²:** confianza del ajuste (0 a 1). Valores altos significan que la tendencia es estable y la predicción es fiable.\n\nLa API expone estos cálculos en `GET /analitica/regresion/:choferId` y `GET /analitica/tendencias`."
+      }
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["smre", "electoral", "gps"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "SMRE — Operación electoral en tiempo real",
+  "uid": "smre-operacion",
+  "version": 1,
+  "weekStart": ""
+}

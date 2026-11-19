@@ -1,0 +1,39 @@
+name: smre_chofer
+description: "SMRE - App del chofer: captura GPS en tiempo real (TED Cochabamba)"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Geolocalización y permisos
+  geolocator: ^13.0.1
+  permission_handler: ^11.3.1
+
+  # Conectividad
+  connectivity_plus: ^6.0.5
+
+  # Almacenamiento local (cola offline)
+  sqflite: ^2.3.3
+  path: ^1.9.0
+
+  # Red y utilidades
+  http: ^1.2.2
+  uuid: ^4.5.1
+  shared_preferences: ^2.3.2
+  flutter_secure_storage: ^9.2.2
+  mobile_scanner: ^7.5.0
+  image_picker: ^1.2.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
