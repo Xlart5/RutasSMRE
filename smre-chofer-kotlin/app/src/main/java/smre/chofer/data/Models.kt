@@ -1,0 +1,151 @@
+package smre.chofer.data
+
+/** Registro único del responsable del dispositivo. */
+data class Registro(
+    val imei: String,
+    val imeiFuente: String,
+    val nombre: String,
+    val cargo: String,
+    val carnet: String,
+    val circunscripcion: Int,
+    val municipio: String,
+    val provincia: String,
+    val choferId: String,
+    val fingerprint: String,
+    val creadoEn: Long,
+    val servidorOk: Boolean = false,
+)
+
+/** Punto GPS capturado y guardado en la cola local (offline-first). */
+data class Punto(
+    val id: String,
+    val choferId: String,
+    val rutaId: String?,
+    val dispositivoId: String,
+    val lat: Double,
+    val lon: Double,
+    val altitud: Double?,
+    val velocidadKmh: Double,
+    val precisionM: Double?,
+    val bateria: Int?,
+    val conectado: Boolean,
+    val ts: Long,
+    val enviado: Boolean,
+)
+
+/** Alerta local generada por el motor de reglas del teléfono. */
+data class AlertaLocal(
+    val id: String,
+    val tipo: String,
+    val severidad: String,
+    val mensaje: String,
+    val lat: Double?,
+    val lon: Double?,
+    val ts: Long,
+    val enviada: Boolean,
+    val leida: Boolean,
+)
+
+/** Recinto electoral o CDL con coordenadas para la geocerca de 300 m. */
+data class Lugar(
+    val id: Long,
+    val codigo: String,
+    val nombre: String,
+    val tipo: String,
+    val latitud: Double?,
+    val longitud: Double?,
+    val circunscripcion: Int? = null,
+    val municipio: String? = null,
+    val provincia: String? = null,
+) {
+    val titulo: String get() = "$codigo · $nombre"
+}
+
+/** Ruta al recinto electoral destino, con la traza por carretera si está disponible. */
+data class RutaRecinto(
+    val origenLat: Double,
+    val origenLon: Double,
+    val destinoLat: Double,
+    val destinoLon: Double,
+    val destinoCodigo: String,
+    val destinoNombre: String,
+    val municipio: String? = null,
+    val provincia: String? = null,
+    val via: List<Pair<Double, Double>> = emptyList(),
+) {
+    val titulo: String get() = "$destinoCodigo · $destinoNombre"
+}
+
+/** Ruta optimizada por zona: recintos de la zona y orden sugerido de entrega. */
+data class RutaZona(
+    val origenLat: Double,
+    val origenLon: Double,
+    val recintosZona: List<Lugar>,
+    val paradas: List<Lugar>,
+    val via: List<Pair<Double, Double>>,
+    val municipio: String? = null,
+    val provincia: String? = null,
+)
+
+/** Evento de trazabilidad de maleta pendiente de envío (offline). */
+data class EventoMaleta(
+    val id: String,
+    val codigo: String,
+    val tipo: String,
+    val lat: Double?,
+    val lon: Double?,
+    val recinto: String?,
+    val observaciones: String?,
+    val fotoPath: String?,
+    val ts: Long,
+    val enviado: Boolean,
+)
+
+data class Stats(
+    val total: Int = 0,
+    val pendientes: Int = 0,
+    val enviados: Int = 0,
+    val alertas: Int = 0,
+    val alertasSinLeer: Int = 0,
+    val maletasPendientes: Int = 0,
+)
+
+object Catalogos {
+    val cargos = listOf(
+        "Chofer",
+        "Supervisor de ruta",
+        "Técnico de recinto",
+        "Responsable de maletas",
+        "Coordinador electoral",
+        "Otro",
+    )
+
+    val tiposAlerta = listOf(
+        "PARADA_PROLONGADA" to "Parada prolongada",
+        "EXCESO_VELOCIDAD" to "Exceso de velocidad",
+        "BATERIA_BAJA" to "Batería baja",
+        "SENAL_DEBIL" to "Señal GPS débil",
+        "SIN_CONEXION" to "Sin conexión",
+        "SOS" to "Emergencia / SOS",
+        "OBSERVACION" to "Observación",
+    )
+
+    fun etiquetaAlerta(tipo: String): String =
+        tiposAlerta.firstOrNull { it.first == tipo }?.second ?: tipo
+
+    val tiposEventoMaleta = listOf(
+        "salida_cdl" to "Salida del CDL",
+        "en_camino" to "En camino / en bus",
+        "llegada_recinto" to "Llegada al recinto",
+        "salida_recinto" to "Salida del recinto",
+        "llegada_cdl" to "Llegada al CDL",
+        "observacion" to "Observación",
+    )
+
+    val transportes = listOf(
+        "bus" to "Bus",
+        "vehiculo" to "Vehículo",
+        "a_pie" to "A pie",
+        "otro" to "Otro",
+    )
+}

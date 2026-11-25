@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { PuntoGpsDto } from '../gps/dto/punto-gps.dto';
+import { CrearAlertaDto } from './dto/crear-alerta.dto';
 
 /** Umbrales de las reglas automáticas */
 const UMBRAL_VELOCIDAD_KMH = 80;
@@ -196,6 +197,32 @@ export class AlertasService {
         ultimaPrecision: p.precisionMetros,
       },
     );
+  }
+
+  /**
+   * Alerta manual (SOS / observación) desde la app del chofer.
+   * Se guarda como alerta abierta para que el panel del TED la vea al instante.
+   */
+  async registrarManual(dto: CrearAlertaDto): Promise<any> {
+    const r = await this.db.pool.query(
+      `INSERT INTO alertas (tipo, severidad, chofer_id, ruta_id, mensaje, metadata)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        dto.tipo.trim().toLowerCase(),
+        dto.severidad ?? 'media',
+        dto.choferId,
+        dto.rutaId ?? null,
+        dto.mensaje.trim(),
+        JSON.stringify({
+          origen: 'app-chofer',
+          latitud: dto.latitud ?? null,
+          longitud: dto.longitud ?? null,
+          reportadaEn: new Date().toISOString(),
+        }),
+      ],
+    );
+    return r.rows[0];
   }
 
   async listar(estado?: string): Promise<any[]> {

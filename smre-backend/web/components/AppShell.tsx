@@ -43,8 +43,33 @@ function IconChart() {
     </svg>
   );
 }
-function IconSun() {
+function IconTrend() {
   return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3.5 17.5 9 11.8l3.4 3.1 7.6-8.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15.5 6.5H20v4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3.5 20.5h17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity=".55" />
+    </svg>
+  );
+}
+function IconRoute() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="5.5" cy="18.5" r="2.2" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="18.5" cy="5.5" r="2.2" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M7.7 18.5h5.1a3 3 0 0 0 0-6h-1.6a3 3 0 0 1 0-6h5.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+function IconWifi() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M2.5 8.5a14 14 0 0 1 19 0M5.5 12a9.5 9.5 0 0 1 13 0M8.5 15.5a5 5 0 0 1 7 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="19" r="1.4" fill="currentColor" />
+    </svg>
+  );
+}
+function IconSun() {  return (
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
       <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -103,7 +128,11 @@ const GRAFANA_URL =
 const NAV: NavItem[] = [
   { href: '/', label: 'En vivo', icon: <IconLive /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
+  { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
   { href: '/maletas', label: 'Maletas', icon: <IconBox /> },
+  { href: '/cdl', label: 'CDL · Despacho', icon: <IconBox /> },
+  { href: '/prediccion', label: 'Predicción', icon: <IconTrend /> },
+  { href: '/conexion', label: 'Conexión móvil', icon: <IconWifi /> },
 ];
 
 export function useTheme() {
@@ -172,11 +201,10 @@ export default function AppShell({ children, scroll = true, bleed = false }: Pro
   return (
     <div className="app-shell">
       <header className="app-header">
-        <Link href="/" className="brand" aria-label="SMRE · Ir al panel en vivo">
+        <Link href="/" className="brand" aria-label="SMRE">
           <span className="brand__mark" aria-hidden="true" />
           <span className="brand__text">
             <span className="brand__title">SMRE</span>
-            <span className="brand__sub">TED Cochabamba</span>
           </span>
         </Link>
 
@@ -239,7 +267,6 @@ export default function AppShell({ children, scroll = true, bleed = false }: Pro
             <span className="brand__mark" aria-hidden="true" />
             <span className="brand__text">
               <span className="brand__title" style={{ color: 'var(--text)' }}>SMRE</span>
-              <span className="brand__sub" style={{ color: 'var(--text-3)' }}>TED Cochabamba</span>
             </span>
           </span>
           <button type="button" className="header-btn" style={{ color: 'var(--text)', borderColor: 'var(--border)', background: 'var(--surface-2)' }} onClick={() => setDrawer(false)} aria-label="Cerrar menú">
@@ -271,9 +298,7 @@ export default function AppShell({ children, scroll = true, bleed = false }: Pro
         <UserMenu variant="drawer" />
         <div className="drawer__foot">
           <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
-            Sistema de Monitoreo de Rutas Electorales
-            <br />
-            Tribunal Electoral Departamental de Cochabamba
+            SMRE
           </div>
         </div>
       </aside>

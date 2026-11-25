@@ -6,11 +6,17 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { KeycloakTokenService } from './keycloak-token.service';
+import { DispositivoTokenService } from './dispositivo-token.service';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 /**
- * Guard global: exige un Bearer token válido de Keycloak en todos los
- * endpoints HTTP, salvo los marcados con @Public().
+ * Guard global: exige un Bearer token válido en todos los endpoints HTTP,
+ * salvo los marcados con @Public().
+ *
+ * Acepta dos tipos de token:
+ *  - Keycloak (panel web y operadores), verificado contra su JWKS.
+ *  - Dispositivo (app móvil del chofer), JWT HS256 emitido por la API.
+ *
  * Se puede desactivar con AUTH_ENABLED=false (útil en desarrollo).
  */
 @Injectable()
@@ -18,6 +24,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly keycloak: KeycloakTokenService,
+    private readonly dispositivo: DispositivoTokenService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -37,6 +44,11 @@ export class JwtAuthGuard implements CanActivate {
     const token = String(header).replace(/^Bearer\s+/i, '').trim();
     if (!token) {
       throw new UnauthorizedException('Token requerido');
+    }
+
+    if (this.dispositivo.esTokenDispositivo(token)) {
+      req.user = this.dispositivo.verificar(token);
+      return true;
     }
 
     req.user = await this.keycloak.verificar(token);

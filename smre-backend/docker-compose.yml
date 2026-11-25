@@ -73,6 +73,11 @@ services:
       AUTH_CLIENT_ID: smre-web
       AUTH_ENABLED: ${AUTH_ENABLED:-true}
       PUBLIC_KEYCLOAK_URL: ${PUBLIC_KEYCLOAK_URL:-http://localhost:8080}
+      # Autenticación de dispositivos móviles por IMEI (app del chofer)
+      DEVICE_JWT_SECRET: ${DEVICE_JWT_SECRET:-smre-dispositivo-2026-cambiar-en-produccion}
+      DEVICE_HASH_PEPPER: ${DEVICE_HASH_PEPPER:-smre-dispositivo-hash-2026}
+      # URL que debe usar el celular para enviar GPS (se muestra en la web)
+      MOBILE_API_URL: ${MOBILE_API_URL:-http://192.168.137.242:3000}
       # Trazabilidad de maletas y actas
       QR_SECRET: ${QR_SECRET:-smre-qr-2026-cambiar-en-produccion}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
@@ -83,6 +88,8 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin2026}
       MINIO_BUCKET: ${MINIO_BUCKET:-smre-actas}
+      # Ruteo por calles (opcional). Vacío = línea directa entre paradas.
+      OSRM_URL: ${OSRM_URL:-}
     volumes:
       - actas_data:/data/actas
     ports:

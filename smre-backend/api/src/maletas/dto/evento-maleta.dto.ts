@@ -10,9 +10,11 @@ import {
 } from 'class-validator';
 
 export const TIPOS_EVENTO = [
-  'entrega',
-  'recojo',
-  'verificacion',
+  'salida_cdl',
+  'en_camino',
+  'llegada_recinto',
+  'salida_recinto',
+  'llegada_cdl',
   'observacion',
 ] as const;
 
@@ -34,11 +36,24 @@ export class EventoMaletaDto {
   @Max(180)
   longitud?: number;
 
-  /** Recinto escaneado en campo; si no coincide con la maleta se rechaza. */
+  /** Recinto escaneado/asignado. En `en_camino` define el destino. */
   @IsOptional()
   @IsString()
   @Length(0, 40)
   recintoCodigo?: string;
+
+  /** CDL de respaldo si la maleta aún no lo tiene asociado. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  cdlId?: number;
+
+  /** bus | vehiculo | a_pie | otro */
+  @IsOptional()
+  @IsString()
+  @Length(0, 30)
+  transporte?: string;
 
   @IsOptional()
   @IsString()

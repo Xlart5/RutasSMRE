@@ -62,4 +62,17 @@ export class CrearMaletaDto {
   @IsString()
   @Length(0, 300)
   descripcion?: string;
+
+  /** CDL de origen (opcional en el alta administrativa). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  cdlId?: number;
+
+  /** bus | vehiculo | a_pie | otro */
+  @IsOptional()
+  @IsString()
+  @Length(0, 30)
+  transporte?: string;
 }

@@ -21,7 +21,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   await Hive.initFlutter();
-  Hive.registerAdapter(PuntoGpsModelAdapter());
+  Hive.registerAdapter(PuntoGpsModelAdapter()); 
   Hive.registerAdapter(EventoQRModelAdapter());
   await Hive.openBox<PuntoGpsModel>(OfflineQueue.boxName);
   await Hive.openBox<EventoQRModel>(EscaneoQueue.boxName);

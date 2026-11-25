@@ -144,11 +144,8 @@ export default function Login() {
           <div className="auth-brand">
             <span className="brand__mark" aria-hidden="true" />
             <div>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.14em', color: 'var(--gold-600)' }}>
-                TED COCHABAMBA
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-2)' }}>
-                Sistema de Monitoreo de Rutas Electorales
+              <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: '0.14em', color: 'var(--gold-600)' }}>
+                SMRE
               </div>
             </div>
           </div>
@@ -237,7 +234,7 @@ export default function Login() {
           )}
 
           <div className="auth-foot">
-            <span>SMRE v1.0 · 2026</span>
+            <span>SMRE</span>
             <Link href="/">Volver al inicio</Link>
           </div>
         </div>

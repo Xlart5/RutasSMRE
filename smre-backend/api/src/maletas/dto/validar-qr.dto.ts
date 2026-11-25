@@ -26,4 +26,11 @@ export class ValidarQrDto {
   @Min(-180)
   @Max(180)
   longitud?: number;
+
+  /** CDL seleccionado en la app; si falta se usa el más cercano al GPS. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  cdlId?: number;
 }

@@ -1,4 +1,14 @@
-import { Body, Controller, Get, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { GpsService } from './gps.service';
 import { PuntoGpsDto } from './dto/punto-gps.dto';
 import { PuntoGpsBatchDto } from './dto/punto-gps-batch.dto';
@@ -7,15 +17,31 @@ import { PuntoGpsBatchDto } from './dto/punto-gps-batch.dto';
 export class GpsController {
   constructor(private readonly gpsService: GpsService) {}
 
+  /**
+   * Un dispositivo autenticado solo puede enviar puntos con su propio
+   * choferId: evita suplantaciones desde la app móvil.
+   */
+  private validarChofer(req: any, choferId: string) {
+    if (req?.user?.tipo === 'dispositivo' && req.user.sub !== choferId) {
+      throw new ForbiddenException(
+        'El token del dispositivo no corresponde al choferId enviado',
+      );
+    }
+  }
+
   /** Recibe un punto GPS individual (tiempo real) */
   @Post('punto')
-  async punto(@Body() dto: PuntoGpsDto) {
+  async punto(@Body() dto: PuntoGpsDto, @Req() req: any) {
+    this.validarChofer(req, dto.choferId);
     return this.gpsService.insertar(dto);
   }
 
   /** Recibe un lote de puntos acumulados offline */
   @Post('batch')
-  async batch(@Body() dto: PuntoGpsBatchDto) {
+  async batch(@Body() dto: PuntoGpsBatchDto, @Req() req: any) {
+    for (const punto of dto.puntos) {
+      this.validarChofer(req, punto.choferId);
+    }
     return this.gpsService.insertarLote(dto.puntos);
   }
 
@@ -43,7 +69,7 @@ export class GpsController {
    */
   @Get('regresion')
   async regresion(
-    @Query('choferId', new ParseUUIDPipe({ version: '4' })) choferId: string,
+    @Query('choferId', new ParseUUIDPipe()) choferId: string,
     @Query('distanciaMetaKm') distanciaMetaKm?: string,
   ) {
     return this.gpsService.calcularRegresion(

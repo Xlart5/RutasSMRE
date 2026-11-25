@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,28 +10,91 @@ import * as QRCode from 'qrcode';
 import { DatabaseService } from '../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { CrearMaletaDto } from './dto/crear-maleta.dto';
+import { CrearRecintoDto } from './dto/crear-recinto.dto';
 import { EventoMaletaDto } from './dto/evento-maleta.dto';
+import { RegistrarMaletaDto } from './dto/registrar-maleta.dto';
 import { ValidarQrDto } from './dto/validar-qr.dto';
 
-const TRANSICIONES: Record<
-  string,
-  { desde: string[]; hacia: string; etiqueta: string }
-> = {
-  entrega: {
-    desde: ['armada'],
-    hacia: 'entregada',
-    etiqueta: 'entrega en el recinto',
+/** Radio de la geocerca: solo se avanza el estado dentro de este radio. */
+export const RADIO_GEOCERCA_M = 300;
+
+export const ESTADOS_MALETA = [
+  'registrada',
+  'en_custodia',
+  'en_camino',
+  'en_recinto',
+  'en_retorno',
+  'en_cdl',
+] as const;
+
+export const ETIQUETA_ESTADO: Record<string, string> = {
+  registrada: 'Registrada en el CDL',
+  en_custodia: 'En custodia (salió del CDL)',
+  en_camino: 'En camino / en bus',
+  en_recinto: 'En recinto electoral',
+  en_retorno: 'En retorno al CDL',
+  en_cdl: 'En CDL (cadena completa)',
+};
+
+type LugarTipo = 'cdl' | 'recinto';
+
+type Transicion = {
+  desde: string[];
+  hacia: string;
+  etiqueta: string;
+  lugar: LugarTipo;
+};
+
+/**
+ * Cadena de estados:
+ *   registrada → en_custodia → en_camino → en_recinto
+ *              → en_retorno → en_cdl
+ *
+ * El primer escaneo en el CDL registra la maleta; el segundo la saca del
+ * CDL (en_custodia). El encargado la marca en camino/en bus, luego se
+ * escanea al llegar al recinto y al salir de él, y finalmente al volver al CDL.
+ */
+const TRANSICIONES: Record<string, Transicion> = {
+  salida_cdl: {
+    desde: ['registrada'],
+    hacia: 'en_custodia',
+    etiqueta: 'salida del CDL',
+    lugar: 'cdl',
   },
-  recojo: {
-    desde: ['entregada'],
-    hacia: 'recogida',
-    etiqueta: 'recojo de la maleta',
+  en_camino: {
+    desde: ['en_custodia'],
+    hacia: 'en_camino',
+    etiqueta: 'salida hacia el recinto (en camino / en bus)',
+    lugar: 'cdl',
   },
-  verificacion: {
-    desde: ['recogida'],
-    hacia: 'verificada',
-    etiqueta: 'verificación en el CDL',
+  llegada_recinto: {
+    desde: ['en_camino'],
+    hacia: 'en_recinto',
+    etiqueta: 'llegada al recinto electoral',
+    lugar: 'recinto',
   },
+  salida_recinto: {
+    desde: ['en_recinto'],
+    hacia: 'en_retorno',
+    etiqueta: 'salida del recinto (retorno al CDL)',
+    lugar: 'recinto',
+  },
+  llegada_cdl: {
+    desde: ['en_retorno'],
+    hacia: 'en_cdl',
+    etiqueta: 'llegada al CDL',
+    lugar: 'cdl',
+  },
+};
+
+/** Evento que corresponde al estado actual. */
+const SIGUIENTE: Record<string, string | null> = {
+  registrada: 'salida_cdl',
+  en_custodia: 'en_camino',
+  en_camino: 'llegada_recinto',
+  en_recinto: 'salida_recinto',
+  en_retorno: 'llegada_cdl',
+  en_cdl: null,
 };
 
 const MIMES_PERMITIDOS = [
@@ -39,6 +103,20 @@ const MIMES_PERMITIDOS = [
   'image/webp',
   'application/pdf',
 ];
+
+type RecintoFila = {
+  id: number;
+  codigo: string;
+  nombre: string;
+  direccion: string | null;
+  latitud: number | null;
+  longitud: number | null;
+  tipo: string;
+  circunscripcion: number | null;
+  municipio: string | null;
+  provincia: string | null;
+  activo: boolean;
+};
 
 function distanciaMetros(
   lat1: number,
@@ -56,11 +134,22 @@ function distanciaMetros(
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
+function normalizarLugar(fila: any): RecintoFila {
+  return {
+    ...fila,
+    id: Number(fila.id),
+    latitud: fila.latitud === null ? null : Number(fila.latitud),
+    longitud: fila.longitud === null ? null : Number(fila.longitud),
+    circunscripcion:
+      fila.circunscripcion === null ? null : Number(fila.circunscripcion),
+  };
+}
+
 /**
  * Trazabilidad de maletas electorales:
  *  - QR firmado con HMAC-SHA256 (anti-falsificación).
- *  - Máquina de estados: armada → entregada → recogida → verificada.
- *  - Validación de asignación por recinto y geocerca.
+ *  - Cadena de estados con geocerca obligatoria de 300 m.
+ *  - Catálogo de recintos y CDL con coordenadas.
  *  - Actas de entrega/recojo almacenadas en local o MinIO.
  */
 @Injectable()
@@ -89,8 +178,14 @@ export class MaletasService {
   }
 
   private codigoDesdePayload(payload: string): string | null {
-    const partes = String(payload || '').trim().split('|');
-    if (partes.length !== 3 || partes[0] !== 'SMRE1') return null;
+    const texto = String(payload || '').trim();
+    if (!texto) return null;
+    const partes = texto.split('|');
+    // Ingreso manual: el responsable escribe el código impreso en la maleta,
+    // que no incluye la firma. Se acepta tal cual (es aleatorio y no adivinable).
+    if (partes.length !== 3 || partes[0] !== 'SMRE1') {
+      return /^[A-Z0-9-]{6,40}$/.test(texto) ? texto.toUpperCase() : null;
+    }
     const codigo = partes[1];
     const firma = partes[2];
     const esperada = this.firmar(codigo);
@@ -109,10 +204,247 @@ export class MaletasService {
   }
 
   private siguienteEvento(estado: string): string | null {
-    if (estado === 'armada') return 'entrega';
-    if (estado === 'entregada') return 'recojo';
-    if (estado === 'recogida') return 'verificacion';
-    return null;
+    return SIGUIENTE[estado] ?? null;
+  }
+
+  // ---------- Catálogo de lugares ----------
+
+  private async lugarPorId(id: number): Promise<RecintoFila> {
+    const r = await this.db.pool.query(
+      `SELECT id, codigo, nombre, direccion, latitud, longitud, tipo,
+              circunscripcion, municipio, provincia, activo
+       FROM recintos WHERE id = $1`,
+      [id],
+    );
+    if (r.rowCount === 0) {
+      throw new NotFoundException(`El lugar ${id} no existe`);
+    }
+    return normalizarLugar(r.rows[0]);
+  }
+
+  private async recintoPorCodigo(codigo: string): Promise<RecintoFila> {
+    const r = await this.db.pool.query(
+      `SELECT id, codigo, nombre, direccion, latitud, longitud, tipo,
+              circunscripcion, municipio, provincia, activo
+       FROM recintos WHERE upper(codigo) = upper($1)`,
+      [codigo.trim()],
+    );
+    if (r.rowCount === 0) {
+      throw new NotFoundException(`El recinto ${codigo} no existe`);
+    }
+    return normalizarLugar(r.rows[0]);
+  }
+
+  /** CDL más cercano a una coordenada (para no obligar a elegirlo a mano). */
+  private async cdlMasCercano(
+    lat: number,
+    lon: number,
+  ): Promise<RecintoFila | null> {
+    const r = await this.db.pool.query(
+      `SELECT id, codigo, nombre, direccion, latitud, longitud, tipo,
+              circunscripcion, municipio, provincia, activo
+       FROM recintos
+       WHERE tipo = 'cdl' AND activo
+         AND latitud IS NOT NULL AND longitud IS NOT NULL`,
+    );
+    if (r.rowCount === 0) return null;
+    let mejor: { lugar: RecintoFila; distancia: number } | null = null;
+    for (const fila of r.rows) {
+      const lugar = normalizarLugar(fila);
+      const d = distanciaMetros(lat, lon, lugar.latitud!, lugar.longitud!);
+      if (!mejor || d < mejor.distancia) mejor = { lugar, distancia: d };
+    }
+    return mejor?.lugar ?? null;
+  }
+
+  private async resolverCdl(
+    cdlId: number | undefined,
+    lat: number | undefined,
+    lon: number | undefined,
+  ): Promise<RecintoFila> {
+    if (cdlId !== undefined) {
+      const lugar = await this.lugarPorId(Number(cdlId));
+      if (lugar.tipo !== 'cdl') {
+        throw new BadRequestException(
+          `El lugar ${lugar.codigo} no es un CDL`,
+        );
+      }
+      return lugar;
+    }
+    if (lat !== undefined && lon !== undefined) {
+      const cercano = await this.cdlMasCercano(Number(lat), Number(lon));
+      if (cercano) return cercano;
+    }
+    throw new BadRequestException(
+      'Seleccione el CDL o envíe la ubicación GPS para determinar el más cercano',
+    );
+  }
+
+  async listarCdls(): Promise<RecintoFila[]> {
+    const r = await this.db.pool.query(
+      `SELECT id, codigo, nombre, direccion, latitud, longitud, tipo,
+              circunscripcion, municipio, provincia, activo
+       FROM recintos
+       WHERE tipo = 'cdl' AND activo
+       ORDER BY nombre ASC`,
+    );
+    return r.rows.map(normalizarLugar);
+  }
+
+  async listarRecintos(filtros: {
+    q?: string;
+    circunscripcion?: number;
+    limit?: number;
+  }): Promise<any[]> {
+    const where: string[] = [`tipo = 'recinto'`, 'activo'];
+    const params: any[] = [];
+
+    if (filtros.circunscripcion !== undefined && !Number.isNaN(Number(filtros.circunscripcion))) {
+      params.push(Number(filtros.circunscripcion));
+      where.push(`circunscripcion = $${params.length}`);
+    }
+    if (filtros.q?.trim()) {
+      params.push(`%${filtros.q.trim()}%`);
+      where.push(
+        `(nombre ILIKE $${params.length} OR codigo ILIKE $${params.length}
+          OR municipio ILIKE $${params.length})`,
+      );
+    }
+
+    const limit = Math.min(Math.max(Number(filtros.limit) || 100, 1), 1000);
+    params.push(limit);
+
+    const r = await this.db.pool.query(
+      `SELECT id, codigo, nombre, direccion, latitud, longitud, tipo,
+              circunscripcion, municipio, provincia, activo
+       FROM recintos
+       WHERE ${where.join(' AND ')}
+       ORDER BY nombre ASC
+       LIMIT $${params.length}`,
+      params,
+    );
+    return r.rows.map(normalizarLugar);
+  }
+
+  /** Alta o actualización de un recinto/CDL. */
+  async crearRecinto(dto: CrearRecintoDto, _actor: string): Promise<any> {
+    const codigo = (
+      dto.codigo?.trim() ||
+      `REC-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`
+    ).toUpperCase();
+    const tipo = dto.tipo === 'cdl' ? 'cdl' : 'recinto';
+
+    const r = await this.db.pool.query(
+      `INSERT INTO recintos
+         (codigo, nombre, direccion, latitud, longitud, posicion, tipo,
+          circunscripcion, municipio, provincia, activo, actualizado_en)
+       VALUES ($1, $2, $3, $4::double precision, $5::double precision,
+               ST_SetSRID(ST_MakePoint($5::double precision, $4::double precision), 4326)::geography,
+               $6, $7, $8, $9, $10, now())
+       ON CONFLICT (codigo) DO UPDATE SET
+         nombre = EXCLUDED.nombre,
+         direccion = COALESCE(EXCLUDED.direccion, recintos.direccion),
+         latitud = EXCLUDED.latitud,
+         longitud = EXCLUDED.longitud,
+         posicion = EXCLUDED.posicion,
+         tipo = EXCLUDED.tipo,
+         circunscripcion = COALESCE(EXCLUDED.circunscripcion, recintos.circunscripcion),
+         municipio = COALESCE(EXCLUDED.municipio, recintos.municipio),
+         provincia = COALESCE(EXCLUDED.provincia, recintos.provincia),
+         activo = EXCLUDED.activo,
+         actualizado_en = now()
+       RETURNING id, codigo, nombre, direccion, latitud, longitud, tipo,
+                 circunscripcion, municipio, provincia, activo`,
+      [
+        codigo,
+        dto.nombre.trim(),
+        dto.direccion?.trim() || null,
+        dto.latitud,
+        dto.longitud,
+        tipo,
+        dto.circunscripcion ?? null,
+        dto.municipio?.trim() || null,
+        dto.provincia?.trim() || null,
+        dto.activo ?? true,
+      ],
+    );
+    return normalizarLugar(r.rows[0]);
+  }
+
+  // ---------- Geocerca ----------
+
+  /**
+   * Evalúa la distancia a un lugar sin lanzar excepción (para el escaneo
+   * previo, donde la app necesita mostrar "está a X m").
+   */
+  private evaluarGeocerca(
+    lugar: RecintoFila | null,
+    lat?: number,
+    lon?: number,
+  ): {
+    distanciaMetros: number | null;
+    dentroDelRadio: boolean;
+    sinUbicacion: boolean;
+    radioMetros: number;
+  } {
+    if (!lugar || lugar.latitud === null || lugar.longitud === null) {
+      return {
+        distanciaMetros: null,
+        dentroDelRadio: false,
+        sinUbicacion: true,
+        radioMetros: RADIO_GEOCERCA_M,
+      };
+    }
+    if (lat === undefined || lon === undefined) {
+      return {
+        distanciaMetros: null,
+        dentroDelRadio: false,
+        sinUbicacion: true,
+        radioMetros: RADIO_GEOCERCA_M,
+      };
+    }
+    const distancia = Math.round(
+      distanciaMetros(
+        Number(lat),
+        Number(lon),
+        lugar.latitud,
+        lugar.longitud,
+      ),
+    );
+    return {
+      distanciaMetros: distancia,
+      dentroDelRadio: distancia <= RADIO_GEOCERCA_M,
+      sinUbicacion: false,
+      radioMetros: RADIO_GEOCERCA_M,
+    };
+  }
+
+  /** Geocerca obligatoria: rechaza el evento si el teléfono está fuera. */
+  private exigirGeocerca(
+    lugar: RecintoFila,
+    lat?: number,
+    lon?: number,
+  ): { distanciaMetros: number; dentroDelRadio: true } {
+    if (lat === undefined || lon === undefined) {
+      throw new BadRequestException(
+        'La geocerca exige la ubicación GPS del dispositivo. Active el GPS e intente nuevamente.',
+      );
+    }
+    if (lugar.latitud === null || lugar.longitud === null) {
+      throw new BadRequestException(
+        `El lugar ${lugar.nombre} no tiene coordenadas registradas; no se puede validar la geocerca`,
+      );
+    }
+    const distancia = Math.round(
+      distanciaMetros(Number(lat), Number(lon), lugar.latitud, lugar.longitud),
+    );
+    if (distancia > RADIO_GEOCERCA_M) {
+      throw new ForbiddenException(
+        `Fuera de la geocerca: el dispositivo está a ${distancia} m de ${lugar.nombre}. ` +
+          `Debe estar a ${RADIO_GEOCERCA_M} m o menos para cambiar el estado.`,
+      );
+    }
+    return { distanciaMetros: distancia, dentroDelRadio: true };
   }
 
   // ---------- Operaciones ----------
@@ -123,7 +455,7 @@ export class MaletasService {
     let recintoId: number | null = null;
     if (dto.recinto) {
       const r = await this.db.pool.query(
-        `INSERT INTO recintos (codigo, nombre, direccion, latitud, longitud, posicion)
+        `INSERT INTO recintos (codigo, nombre, direccion, latitud, longitud, posicion, tipo)
          VALUES ($1::text, $2::text, $3::text,
                  $4::double precision, $5::double precision,
                  CASE WHEN $4::double precision IS NOT NULL
@@ -132,7 +464,8 @@ export class MaletasService {
                              ST_MakePoint($5::double precision, $4::double precision),
                              4326
                            )::geography
-                      ELSE NULL END)
+                      ELSE NULL END,
+                 'recinto')
          ON CONFLICT (codigo) DO UPDATE SET
            nombre    = EXCLUDED.nombre,
            direccion = COALESCE(EXCLUDED.direccion, recintos.direccion),
@@ -148,24 +481,45 @@ export class MaletasService {
           dto.recinto.longitud ?? null,
         ],
       );
-      recintoId = r.rows[0].id;
+      recintoId = Number(r.rows[0].id);
+    }
+
+    let cdlId: number | null = null;
+    if (dto.cdlId !== undefined) {
+      const cdl = await this.resolverCdl(dto.cdlId, undefined, undefined);
+      cdlId = cdl.id;
     }
 
     try {
       const r = await this.db.pool.query(
         `INSERT INTO maletas
-           (codigo_qr, recinto_id, ruta_id, chofer_id, descripcion, creada_por)
-         VALUES ($1, $2, $3, $4, $5, $6)
+           (codigo_qr, recinto_id, cdl_id, ruta_id, chofer_id, transporte,
+            descripcion, creada_por)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING id, codigo_qr`,
         [
           codigo,
           recintoId,
+          cdlId,
           dto.rutaId ?? null,
           dto.choferId ?? null,
+          dto.transporte?.trim() || null,
           dto.descripcion?.trim() || null,
           actor,
         ],
       );
+      if (cdlId !== null) {
+        await this.db.pool.query(
+          `INSERT INTO maleta_eventos
+             (maleta_id, tipo, estado_anterior, estado_nuevo, actor, metadata)
+           VALUES ($1, 'registro', NULL, 'registrada', $2, $3::jsonb)`,
+          [
+            r.rows[0].id,
+            actor,
+            JSON.stringify({ origen: 'panel-web', cdlId }),
+          ],
+        );
+      }
       return this.detalle(r.rows[0].codigo_qr);
     } catch (e: any) {
       if (e?.code === '23505') {
@@ -175,6 +529,99 @@ export class MaletasService {
       }
       throw e;
     }
+  }
+
+  /**
+   * Primer escaneo en el CDL: registra la maleta y la deja en estado
+   * `registrada`. Exige estar dentro de la geocerca del CDL.
+   */
+  async registrarEnCdl(
+    dto: RegistrarMaletaDto,
+    actor: string,
+  ): Promise<any> {
+    const codigo = this.codigoDesdePayload(dto.payload);
+    if (!codigo) {
+      throw new BadRequestException(
+        'QR inválido: la firma no coincide con un código emitido por el SMRE',
+      );
+    }
+
+    const existe = await this.db.pool.query(
+      `SELECT 1 FROM maletas WHERE codigo_qr = $1`,
+      [codigo],
+    );
+    if ((existe.rowCount ?? 0) > 0) {
+      throw new ConflictException(
+        `La maleta ${codigo} ya está registrada. Escanee para continuar su cadena de estados.`,
+      );
+    }
+
+    const cdl = await this.resolverCdl(
+      dto.cdlId,
+      dto.latitud,
+      dto.longitud,
+    );
+    const geo = this.exigirGeocerca(cdl, dto.latitud, dto.longitud);
+
+    let recinto: RecintoFila | null = null;
+    if (dto.recintoCodigo?.trim()) {
+      recinto = await this.recintoPorCodigo(dto.recintoCodigo);
+      if (recinto.tipo !== 'recinto') {
+        throw new BadRequestException(
+          `${recinto.codigo} no es un recinto electoral`,
+        );
+      }
+    }
+
+    const r = await this.db.pool.query(
+      `INSERT INTO maletas
+         (codigo_qr, recinto_id, cdl_id, descripcion, creada_por, estado)
+       VALUES ($1, $2, $3, $4, $5, 'registrada')
+       RETURNING id`,
+      [
+        codigo,
+        recinto?.id ?? null,
+        cdl.id,
+        dto.descripcion?.trim() || null,
+        actor,
+      ],
+    );
+
+    await this.db.pool.query(
+      `INSERT INTO maleta_eventos
+         (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud,
+          posicion, actor, metadata)
+       VALUES ($1, 'registro', NULL, 'registrada',
+               $2::double precision, $3::double precision,
+               CASE WHEN $2::double precision IS NOT NULL
+                         AND $3::double precision IS NOT NULL
+                    THEN ST_SetSRID(
+                           ST_MakePoint($3::double precision, $2::double precision),
+                           4326
+                         )::geography
+                    ELSE NULL END,
+               $4, $5::jsonb)`,
+      [
+        r.rows[0].id,
+        dto.latitud,
+        dto.longitud,
+        actor,
+        JSON.stringify({
+          lugar: 'cdl',
+          lugarCodigo: cdl.codigo,
+          lugarNombre: cdl.nombre,
+          distanciaMetros: geo.distanciaMetros,
+          radioMetros: RADIO_GEOCERCA_M,
+          recintoCodigo: recinto?.codigo ?? null,
+        }),
+      ],
+    );
+
+    return {
+      ...(await this.detalle(codigo)),
+      registro: true,
+      mensaje: `Maleta ${codigo} registrada en ${cdl.nombre} a ${geo.distanciaMetros} m.`,
+    };
   }
 
   async listar(filtros: {
@@ -197,7 +644,7 @@ export class MaletasService {
     if (filtros.q) {
       params.push(`%${filtros.q.trim()}%`);
       where.push(
-        `(m.codigo_qr ILIKE $${params.length} OR r.nombre ILIKE $${params.length} OR r.codigo ILIKE $${params.length})`,
+        `(m.codigo_qr ILIKE $${params.length} OR r.nombre ILIKE $${params.length} OR r.codigo ILIKE $${params.length} OR c.nombre ILIKE $${params.length})`,
       );
     }
 
@@ -207,7 +654,8 @@ export class MaletasService {
     const sql = `
       SELECT
         m.id, m.codigo_qr, m.estado, m.ruta_id, m.chofer_id, m.descripcion,
-        m.creada_por, m.creada_en, m.actualizada_en,
+        m.creada_por, m.creada_en, m.actualizada_en, m.transporte,
+        m.cdl_id, m.recinto_id,
         (m.acta_key IS NOT NULL) AS tiene_acta_entrega,
         (m.acta_recojo_key IS NOT NULL) AS tiene_acta_recojo,
         r.codigo AS recinto_codigo,
@@ -215,10 +663,13 @@ export class MaletasService {
         r.direccion AS recinto_direccion,
         r.latitud AS recinto_latitud,
         r.longitud AS recinto_longitud,
+        c.codigo AS cdl_codigo,
+        c.nombre AS cdl_nombre,
         (SELECT count(*)::int FROM maleta_eventos e WHERE e.maleta_id = m.id) AS total_eventos,
         (SELECT max(e.creado_en) FROM maleta_eventos e WHERE e.maleta_id = m.id) AS ultimo_evento
       FROM maletas m
       LEFT JOIN recintos r ON r.id = m.recinto_id
+      LEFT JOIN recintos c ON c.id = m.cdl_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ORDER BY m.creada_en DESC
       LIMIT $${params.length}
@@ -227,8 +678,14 @@ export class MaletasService {
     const r = await this.db.pool.query(sql, params);
     return r.rows.map((row) => ({
       ...row,
+      cdl_id: row.cdl_id === null ? null : Number(row.cdl_id),
+      recinto_id: row.recinto_id === null ? null : Number(row.recinto_id),
+      estado_etiqueta: ETIQUETA_ESTADO[row.estado] ?? row.estado,
       qrPayload: this.payloadQr(row.codigo_qr),
       siguienteEvento: this.siguienteEvento(row.estado),
+      siguienteEtiqueta: this.siguienteEvento(row.estado)
+        ? TRANSICIONES[this.siguienteEvento(row.estado)!].etiqueta
+        : null,
     }));
   }
 
@@ -236,16 +693,22 @@ export class MaletasService {
     const r = await this.db.pool.query(
       `SELECT
          m.id, m.codigo_qr, m.estado, m.ruta_id, m.chofer_id, m.descripcion,
-         m.creada_por, m.creada_en, m.actualizada_en,
+         m.creada_por, m.creada_en, m.actualizada_en, m.transporte,
+         m.cdl_id, m.recinto_id,
          (m.acta_key IS NOT NULL) AS tiene_acta_entrega,
          (m.acta_recojo_key IS NOT NULL) AS tiene_acta_recojo,
          r.codigo AS recinto_codigo,
          r.nombre AS recinto_nombre,
          r.direccion AS recinto_direccion,
          r.latitud AS recinto_latitud,
-         r.longitud AS recinto_longitud
+         r.longitud AS recinto_longitud,
+         c.codigo AS cdl_codigo,
+         c.nombre AS cdl_nombre,
+         c.latitud AS cdl_latitud,
+         c.longitud AS cdl_longitud
        FROM maletas m
        LEFT JOIN recintos r ON r.id = m.recinto_id
+       LEFT JOIN recintos c ON c.id = m.cdl_id
        WHERE m.codigo_qr = $1`,
       [codigo],
     );
@@ -264,14 +727,28 @@ export class MaletasService {
       [maleta.id],
     );
 
+    const siguiente = this.siguienteEvento(maleta.estado);
+    const lugarRequerido = siguiente ? TRANSICIONES[siguiente].lugar : null;
+
     return {
       ...maleta,
+      cdl_id: maleta.cdl_id === null ? null : Number(maleta.cdl_id),
+      recinto_id: maleta.recinto_id === null ? null : Number(maleta.recinto_id),
+      estado_etiqueta: ETIQUETA_ESTADO[maleta.estado] ?? maleta.estado,
       qrPayload: this.payloadQr(maleta.codigo_qr),
-      siguienteEvento: this.siguienteEvento(maleta.estado),
+      siguienteEvento: siguiente,
+      siguienteEtiqueta: siguiente ? TRANSICIONES[siguiente].etiqueta : null,
+      lugarRequerido,
+      requiereRecinto: !maleta.recinto_id,
+      radioMetros: RADIO_GEOCERCA_M,
       eventos: ev.rows,
     };
   }
 
+  /**
+   * Valida el QR y devuelve el siguiente paso. Si la maleta aún no existe,
+   * informa que corresponde registrarla en el CDL (no lanza 404).
+   */
   async validar(dto: ValidarQrDto): Promise<any> {
     const codigo = this.codigoDesdePayload(dto.payload);
     if (!codigo) {
@@ -280,38 +757,87 @@ export class MaletasService {
       );
     }
 
-    const maleta = await this.detalle(codigo);
-    const siguiente = this.siguienteEvento(maleta.estado);
+    let maleta: any | null = null;
+    try {
+      maleta = await this.detalle(codigo);
+    } catch (e) {
+      if (!(e instanceof NotFoundException)) throw e;
+    }
 
-    let distancia: number | null = null;
-    let dentroDelRecinto: boolean | null = null;
-    if (
-      dto.latitud !== undefined &&
-      dto.longitud !== undefined &&
-      maleta.recinto_latitud !== null &&
-      maleta.recinto_longitud !== null
-    ) {
-      distancia = Math.round(
-        distanciaMetros(
-          Number(dto.latitud),
-          Number(dto.longitud),
-          Number(maleta.recinto_latitud),
-          Number(maleta.recinto_longitud),
-        ),
+    if (!maleta) {
+      const cdl = await this.resolverCdl(
+        dto.cdlId,
+        dto.latitud,
+        dto.longitud,
       );
-      dentroDelRecinto = distancia <= 300;
+      const geo = this.evaluarGeocerca(cdl, dto.latitud, dto.longitud);
+      return {
+        valido: true,
+        existe: false,
+        codigo,
+        maleta: null,
+        estado: null,
+        estadoEtiqueta: null,
+        siguienteEvento: 'registro',
+        siguienteEtiqueta: 'Registrar la maleta en el CDL',
+        lugarRequerido: 'cdl',
+        lugar: cdl,
+        ...geo,
+        puedeAvanzar: geo.dentroDelRadio,
+        mensaje: geo.dentroDelRadio
+          ? `Maleta nueva. Puede registrarla en ${cdl.nombre} (${geo.distanciaMetros} m).`
+          : geo.sinUbicacion
+            ? `Maleta nueva. Active el GPS para validar la geocerca de ${cdl.nombre}.`
+            : `Maleta nueva, pero está a ${geo.distanciaMetros} m de ${cdl.nombre}. Acérquese a menos de ${RADIO_GEOCERCA_M} m.`,
+      };
+    }
+
+    const siguiente = this.siguienteEvento(maleta.estado);
+    const lugarRequerido = siguiente ? TRANSICIONES[siguiente].lugar : null;
+
+    let lugar: RecintoFila | null = null;
+    if (lugarRequerido === 'cdl' && maleta.cdl_id !== null) {
+      lugar = await this.lugarPorId(maleta.cdl_id);
+    } else if (lugarRequerido === 'recinto' && maleta.recinto_id !== null) {
+      lugar = await this.lugarPorId(maleta.recinto_id);
+    } else if (lugarRequerido === 'cdl') {
+      lugar = await this.resolverCdl(dto.cdlId, dto.latitud, dto.longitud);
+    }
+
+    const geo = this.evaluarGeocerca(lugar, dto.latitud, dto.longitud);
+    const puedeAvanzar =
+      geo.dentroDelRadio &&
+      siguiente !== null &&
+      (lugarRequerido !== 'recinto' || maleta.recinto_id !== null);
+
+    let mensaje: string;
+    if (!siguiente) {
+      mensaje = 'La cadena de estados está completa (maleta en CDL).';
+    } else if (lugarRequerido === 'recinto' && maleta.recinto_id === null) {
+      mensaje =
+        'La maleta no tiene recinto destino. Asígnelo al marcar «en camino» desde el CDL.';
+    } else if (geo.sinUbicacion) {
+      mensaje = 'Active el GPS para validar la geocerca de 300 m.';
+    } else if (!geo.dentroDelRadio) {
+      mensaje = `Está a ${geo.distanciaMetros} m de ${lugar?.nombre}. Debe estar a ${RADIO_GEOCERCA_M} m o menos.`;
+    } else {
+      mensaje = `Dentro de la geocerca (${geo.distanciaMetros} m). Corresponde: ${TRANSICIONES[siguiente].etiqueta}.`;
     }
 
     return {
       valido: true,
+      existe: true,
       codigo,
       maleta,
+      estado: maleta.estado,
+      estadoEtiqueta: ETIQUETA_ESTADO[maleta.estado] ?? maleta.estado,
       siguienteEvento: siguiente,
-      mensaje: siguiente
-        ? `Maleta válida. Corresponde registrar: ${siguiente}.`
-        : 'Maleta verificada; no quedan eventos pendientes.',
-      distanciaRecintoMetros: distancia,
-      dentroDelRecinto,
+      siguienteEtiqueta: siguiente ? TRANSICIONES[siguiente].etiqueta : null,
+      lugarRequerido,
+      lugar,
+      ...geo,
+      puedeAvanzar,
+      mensaje,
     };
   }
 
@@ -323,7 +849,39 @@ export class MaletasService {
   ): Promise<any> {
     const actual = await this.detalle(codigo);
 
-    if (dto.recintoCodigo) {
+    if (dto.tipo === 'registro') {
+      throw new BadRequestException(
+        'El registro inicial se hace con POST /maletas/registrar',
+      );
+    }
+
+    const transicion =
+      dto.tipo === 'observacion' ? null : TRANSICIONES[dto.tipo];
+    if (dto.tipo !== 'observacion' && !transicion) {
+      throw new BadRequestException(`Tipo de evento inválido: ${dto.tipo}`);
+    }
+
+    let nuevoEstado = actual.estado;
+    if (transicion) {
+      if (!transicion.desde.includes(actual.estado)) {
+        throw new ConflictException(
+          `No se puede registrar "${transicion.etiqueta}" desde el estado ${ETIQUETA_ESTADO[actual.estado] ?? actual.estado}`,
+        );
+      }
+      nuevoEstado = transicion.hacia;
+    }
+
+    // Asignación del recinto destino al salir del CDL.
+    let nuevoRecintoId: number | null = null;
+    if (dto.tipo === 'en_camino' && dto.recintoCodigo?.trim()) {
+      const destino = await this.recintoPorCodigo(dto.recintoCodigo);
+      if (destino.tipo !== 'recinto') {
+        throw new BadRequestException(
+          `${destino.codigo} no es un recinto electoral`,
+        );
+      }
+      nuevoRecintoId = destino.id;
+    } else if (dto.recintoCodigo?.trim()) {
       const esperado = (actual.recinto_codigo || '').toUpperCase();
       const recibido = dto.recintoCodigo.trim().toUpperCase();
       if (esperado && esperado !== recibido) {
@@ -331,18 +889,6 @@ export class MaletasService {
           `La maleta ${codigo} está asignada al recinto ${esperado}, no a ${recibido}`,
         );
       }
-    }
-
-    let nuevoEstado = actual.estado;
-    if (dto.tipo !== 'observacion') {
-      const t = TRANSICIONES[dto.tipo];
-      if (!t) throw new BadRequestException(`Tipo de evento inválido: ${dto.tipo}`);
-      if (!t.desde.includes(actual.estado)) {
-        throw new ConflictException(
-          `No se puede registrar "${t.etiqueta}" desde el estado ${actual.estado}`,
-        );
-      }
-      nuevoEstado = t.hacia;
     }
 
     if (file && !MIMES_PERMITIDOS.includes(file.mimetype)) {
@@ -365,33 +911,48 @@ export class MaletasService {
       await this.storage.guardar(fotoKey, file.buffer, file.mimetype);
     }
 
-    let distancia: number | null = null;
-    let dentroDelRecinto: boolean | null = null;
-    if (
-      dto.latitud !== undefined &&
-      dto.longitud !== undefined &&
-      actual.recinto_latitud !== null &&
-      actual.recinto_longitud !== null
-    ) {
-      distancia = Math.round(
-        distanciaMetros(
-          Number(dto.latitud),
-          Number(dto.longitud),
-          Number(actual.recinto_latitud),
-          Number(actual.recinto_longitud),
-        ),
-      );
-      dentroDelRecinto = distancia <= 300;
+    // Geocerca obligatoria (solo observaciones quedan exentas).
+    let geocerca: { distanciaMetros: number; dentroDelRadio: true } | null =
+      null;
+    let lugar: RecintoFila | null = null;
+    if (transicion) {
+      if (transicion.lugar === 'cdl') {
+        lugar =
+          actual.cdl_id !== null
+            ? await this.lugarPorId(actual.cdl_id)
+            : await this.resolverCdl(
+                dto.cdlId,
+                dto.latitud,
+                dto.longitud,
+              );
+      } else {
+        const recintoId = nuevoRecintoId ?? actual.recinto_id;
+        if (recintoId === null) {
+          throw new BadRequestException(
+            'La maleta no tiene recinto destino. Seleccione uno antes de continuar.',
+          );
+        }
+        lugar = await this.lugarPorId(recintoId);
+      }
+      geocerca = this.exigirGeocerca(lugar, dto.latitud, dto.longitud);
     }
 
     const sets: string[] = ['estado = $2', 'actualizada_en = now()'];
     const params: any[] = [actual.id, nuevoEstado];
-    if (fotoKey && dto.tipo === 'entrega') {
+    if (nuevoRecintoId !== null) {
+      params.push(nuevoRecintoId);
+      sets.push(`recinto_id = $${params.length}`);
+    }
+    if (dto.transporte?.trim()) {
+      params.push(dto.transporte.trim());
+      sets.push(`transporte = $${params.length}`);
+    }
+    if (fotoKey && dto.tipo === 'llegada_recinto') {
       params.push(fotoKey, file!.mimetype);
       sets.push(`acta_key = $${params.length - 1}`);
       sets.push(`acta_mime = $${params.length}`);
     }
-    if (fotoKey && dto.tipo === 'recojo') {
+    if (fotoKey && dto.tipo === 'salida_recinto') {
       params.push(fotoKey, file!.mimetype);
       sets.push(`acta_recojo_key = $${params.length - 1}`);
       sets.push(`acta_recojo_mime = $${params.length}`);
@@ -403,9 +964,14 @@ export class MaletasService {
     );
 
     const metadata = {
-      recintoCodigo: actual.recinto_codigo,
-      distanciaRecintoMetros: distancia,
-      dentroDelRecinto,
+      lugar: transicion?.lugar ?? null,
+      lugarCodigo: lugar?.codigo ?? null,
+      lugarNombre: lugar?.nombre ?? null,
+      distanciaMetros: geocerca?.distanciaMetros ?? null,
+      radioMetros: RADIO_GEOCERCA_M,
+      dentroDelRadio: geocerca?.dentroDelRadio ?? null,
+      recintoCodigo: dto.recintoCodigo ?? actual.recinto_codigo,
+      transporte: dto.transporte?.trim() || actual.transporte || null,
       archivoBytes: file?.size ?? null,
       almacenamiento: this.storage.driverActual,
     };
@@ -423,7 +989,7 @@ export class MaletasService {
                            4326
                          )::geography
                     ELSE NULL END,
-               $7, $8, $9, $10, $11)`,
+               $7, $8, $9, $10, $11::jsonb)`,
       [
         actual.id,
         dto.tipo,
@@ -439,12 +1005,13 @@ export class MaletasService {
       ],
     );
 
+    const detalle = await this.detalle(codigo);
     return {
-      ...(await this.detalle(codigo)),
-      advertencia:
-        dentroDelRecinto === false
-          ? `El registro se guardó, pero el dispositivo está a ${distancia} m del recinto (umbral 300 m).`
-          : null,
+      ...detalle,
+      advertencia: null,
+      mensaje: transicion
+        ? `Estado actualizado a "${ETIQUETA_ESTADO[nuevoEstado]}" (${geocerca?.distanciaMetros} m de ${lugar?.nombre}).`
+        : 'Observación registrada.',
     };
   }
 
@@ -452,10 +1019,13 @@ export class MaletasService {
     const r = await this.db.pool.query(
       `SELECT
          count(*)::int AS total,
-         count(*) FILTER (WHERE estado = 'armada')::int AS armadas,
-         count(*) FILTER (WHERE estado = 'entregada')::int AS entregadas,
-         count(*) FILTER (WHERE estado = 'recogida')::int AS recogidas,
-         count(*) FILTER (WHERE estado = 'verificada')::int AS verificadas,
+         count(*) FILTER (WHERE estado = 'registrada')::int AS registradas,
+         count(*) FILTER (WHERE estado = 'en_custodia')::int AS en_custodia,
+         count(*) FILTER (WHERE estado = 'en_camino')::int AS en_camino,
+         count(*) FILTER (WHERE estado = 'en_recinto')::int AS en_recinto,
+         count(*) FILTER (WHERE estado = 'en_retorno')::int AS en_retorno,
+         count(*) FILTER (WHERE estado = 'en_cdl')::int AS en_cdl,
+         count(*) FILTER (WHERE recinto_id IS NOT NULL)::int AS con_destino,
          count(*) FILTER (WHERE acta_key IS NOT NULL)::int AS con_acta_entrega,
          count(*) FILTER (WHERE acta_recojo_key IS NOT NULL)::int AS con_acta_recojo
        FROM maletas`,

@@ -81,3 +81,19 @@ desktop.ini
 **/.vscode/
 *.swp
 *.swo
+
+# --- Respaldos comprimidos (superan el limite de GitHub) ---
+*.zip
+smre-cdl-kotlin.zip
+
+# --- Gradle / Android local ---
+.gradle/
+**/.gradle/
+local.properties
+**/local.properties
+.kotlin/
+**/.kotlin/
+captures/
+**/captures/
+*.apk
+*.aab

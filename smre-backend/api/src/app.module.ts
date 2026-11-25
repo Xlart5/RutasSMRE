@@ -6,6 +6,10 @@ import { AuthModule } from './auth/auth.module';
 import { AnaliticaModule } from './analitica/analitica.module';
 import { MaletasModule } from './maletas/maletas.module';
 import { StorageModule } from './storage/storage.module';
+import { RutasModule } from './rutas/rutas.module';
+import { PrediccionModule } from './prediccion/prediccion.module';
+import { DispositivosModule } from './dispositivos/dispositivos.module';
+import { CdlModule } from './cdl/cdl.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -17,6 +21,10 @@ import { HealthController } from './health.controller';
     AuthModule,
     AnaliticaModule,
     MaletasModule,
+    RutasModule,
+    PrediccionModule,
+    DispositivosModule,
+    CdlModule,
   ],
   controllers: [HealthController],
   providers: [],

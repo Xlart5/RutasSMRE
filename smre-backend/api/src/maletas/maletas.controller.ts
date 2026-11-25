@@ -14,7 +14,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { Roles } from '../auth/roles.decorator';
 import { CrearMaletaDto } from './dto/crear-maleta.dto';
+import { CrearRecintoDto } from './dto/crear-recinto.dto';
 import { EventoMaletaDto } from './dto/evento-maleta.dto';
+import { RegistrarMaletaDto } from './dto/registrar-maleta.dto';
 import { ValidarQrDto } from './dto/validar-qr.dto';
 import { MaletasService } from './maletas.service';
 
@@ -46,10 +48,53 @@ export class MaletasController {
     return this.maletas.estadisticas();
   }
 
+  /** CDL activos: lugares geocercados donde se registra y recibe la maleta. */
+  @Get('cdl')
+  cdls() {
+    return this.maletas.listarCdls();
+  }
+
+  /** Catálogo de recintos electorales, filtrable por circunscripción. */
+  @Get('recintos')
+  recintos(
+    @Query('q') q?: string,
+    @Query('circunscripcion') circunscripcion?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.maletas.listarRecintos({
+      q,
+      circunscripcion: circunscripcion ? Number(circunscripcion) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  /** Alta/actualización de recintos y CDL: solo el super administrador. */
+  @Roles('admin')
+  @Post('recintos')
+  crearRecinto(@Body() dto: CrearRecintoDto, @Req() req: any) {
+    return this.maletas.crearRecinto(
+      dto,
+      req.user?.preferred_username || 'sistema',
+    );
+  }
+
   /** Valida la firma del QR y devuelve la maleta y el siguiente paso. */
   @Post('validar')
   validar(@Body() dto: ValidarQrDto) {
     return this.maletas.validar(dto);
+  }
+
+  /**
+   * Primer escaneo en el CDL: registra la maleta y la deja en estado
+   * `registrada`. Exige estar dentro de los 300 m del CDL.
+   */
+  @Roles('monitor', 'admin', 'chofer')
+  @Post('registrar')
+  registrar(@Body() dto: RegistrarMaletaDto, @Req() req: any) {
+    return this.maletas.registrarEnCdl(
+      dto,
+      req.user?.preferred_username || 'sistema',
+    );
   }
 
   /** Detalle con bitácora de eventos. */
@@ -68,13 +113,13 @@ export class MaletasController {
     res.send(png);
   }
 
-  /** Registra entrega/recojo/verificación con acta opcional (multipart). */
-  @Roles('monitor', 'admin')
+  /** Avanza la cadena de estados con geocerca (multipart, acta opcional). */
+  @Roles('monitor', 'admin', 'chofer')
   @Post(':codigo/evento')
   @UseInterceptors(
     FileInterceptor('foto', { limits: { fileSize: 12 * 1024 * 1024 } }),
   )
-  registrar(
+  registrarEvento(
     @Param('codigo') codigo: string,
     @Body() dto: EventoMaletaDto,
     @Req() req: any,
