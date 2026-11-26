@@ -70,6 +70,9 @@ powershell -ExecutionPolicy Bypass -File scripts/keycloak-provision.ps1
 curl http://localhost:3000/health
 ```
 
+> Para publicar el sistema con una URL fija y HTTPS real (servidor del TED o VPS),
+> siga la guía [DESPLIEGUE.md](DESPLIEGUE.md).
+
 > Los scripts SQL de `postgres/init/` solo se ejecutan al crear el volumen por
 > primera vez. Para aplicarlos manualmente:
 >

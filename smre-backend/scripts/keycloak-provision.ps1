@@ -13,6 +13,11 @@ $Realm     = if ($env:KEYCLOAK_REALM) { $env:KEYCLOAK_REALM } else { 'smre' }
 $AdminUser = if ($env:KEYCLOAK_ADMIN) { $env:KEYCLOAK_ADMIN } else { 'admin' }
 $AdminPass = if ($env:KEYCLOAK_ADMIN_PASSWORD) { $env:KEYCLOAK_ADMIN_PASSWORD } else { 'KeycloakAdmin2026!' }
 
+# URL publica del panel web. Si se define, se registran tambien sus
+# redirecciones en el cliente smre-web (necesario en produccion).
+#   $env:PUBLIC_WEB_URL = 'https://smre.tudominio.gob.bo'
+$WebUrl = if ($env:PUBLIC_WEB_URL) { $env:PUBLIC_WEB_URL.Trim().TrimEnd('/') } else { '' }
+
 Write-Host "Keycloak: $KcBase  |  Realm: $Realm"
 
 # --- Token de administrador (realm master) ---
@@ -83,6 +88,16 @@ function Ensure-Client {
 }
 
 # Cliente público del panel web (Authorization Code + PKCE)
+$RedirectUris = @('http://localhost:3001/*', 'http://localhost/*')
+$WebOrigins   = @('http://localhost:3001', 'http://localhost')
+$LogoutUris   = 'http://localhost:3001/*'
+if ($WebUrl) {
+  $RedirectUris += "$WebUrl/*"
+  $WebOrigins   += $WebUrl
+  $LogoutUris    = "$WebUrl/*"
+  Write-Host "[i] Redireccion publica registrada: $WebUrl"
+}
+
 Ensure-Client -ClientId 'smre-web' -Representation @{
   clientId                  = 'smre-web'
   name                      = 'SMRE Panel Web'
@@ -93,11 +108,11 @@ Ensure-Client -ClientId 'smre-web' -Representation @{
   directAccessGrantsEnabled = $true
   implicitFlowEnabled       = $false
   serviceAccountsEnabled    = $false
-  redirectUris              = @('http://localhost:3001/*', 'http://localhost/*')
-  webOrigins                = @('http://localhost:3001', 'http://localhost')
+  redirectUris              = $RedirectUris
+  webOrigins                = $WebOrigins
   attributes                = @{
     'pkce.code.challenge.method' = 'S256'
-    'post.logout.redirect.uris'  = 'http://localhost:3001/*'
+    'post.logout.redirect.uris'  = $LogoutUris
   }
 }
 

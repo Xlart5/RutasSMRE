@@ -1,0 +1,210 @@
+# ============================================================================
+# SMRE - Pila de PRODUCCION
+# ----------------------------------------------------------------------------
+# A diferencia de docker-compose.yml (desarrollo), aqui:
+#   - solo el proxy (Caddy) publica puertos al exterior (80 y 443)
+#   - la base de datos, Redis, la API, Keycloak, el panel y Grafana quedan
+#     en la red interna del compose, sin puertos expuestos
+#   - todos los servicios se reinician solos (restart: always)
+#   - el HTTPS es automatico con Caddy + Let's Encrypt
+#
+# Uso:
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Las variables ${...:?mensaje} obligan a definir el valor en .env.prod;
+# si falta alguna, compose se detiene con un mensaje claro.
+# ============================================================================
+
+name: smre
+
+services:
+  # -------------------------------------------------- PostgreSQL + PostGIS
+  postgres:
+    image: postgis/postgis:15-3.3
+    container_name: smre-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: smre_db
+      POSTGRES_USER: smre_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en .env.prod}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - smre-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smre_admin -d smre_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # --------------------------------------------------------------- Redis
+  redis:
+    image: redis:7-alpine
+    container_name: smre-redis
+    restart: always
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?defina REDIS_PASSWORD en .env.prod}
+    volumes:
+      - redis_data:/data
+    networks:
+      - smre-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ----------------------------------------------------------- API NestJS
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: smre-api
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://smre_admin:${POSTGRES_PASSWORD}@postgres:5432/smre_db
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET en .env.prod}
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-smre}
+      KEYCLOAK_CLIENT_ID: smre-api
+      AUTH_ISSUER: ${AUTH_ISSUER}
+      AUTH_AUDIENCE: smre-api
+      AUTH_CLIENT_ID: smre-web
+      AUTH_ENABLED: "true"
+      PUBLIC_KEYCLOAK_URL: ${PUBLIC_KEYCLOAK_URL}
+      DEVICE_JWT_SECRET: ${DEVICE_JWT_SECRET:?defina DEVICE_JWT_SECRET en .env.prod}
+      DEVICE_HASH_PEPPER: ${DEVICE_HASH_PEPPER:?defina DEVICE_HASH_PEPPER en .env.prod}
+      # URL publica que la web muestra y que usan las apps moviles.
+      MOBILE_API_URL: ${MOBILE_API_URL}
+      QR_SECRET: ${QR_SECRET:?defina QR_SECRET en .env.prod}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      ACTAS_DIR: /data/actas
+      OSRM_URL: ${OSRM_URL:-}
+    volumes:
+      - actas_data:/data/actas
+    networks:
+      - smre-net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------ Keycloak
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.1
+    container_name: smre-keycloak
+    restart: always
+    command: start
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: smre_admin
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD en .env.prod}
+      # Keycloak vive detras de Caddy: debe confiar en las cabeceras X-Forwarded-*
+      KC_HOSTNAME: https://${AUTH_HOST}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    networks:
+      - smre-net
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # --------------------------------------------------------- Panel web
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # Se incrustan en el bundle: deben ser las URLs publicas definitivas.
+        NEXT_PUBLIC_API_URL: https://${API_HOST}
+        NEXT_PUBLIC_GRAFANA_URL: https://${GRAFANA_HOST}
+    container_name: smre-web
+    restart: always
+    environment:
+      PORT: 3001
+    networks:
+      - smre-net
+
+  # ------------------------------------------------------------- Grafana
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: smre-grafana
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD en .env.prod}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SERVER_ROOT_URL: https://${GRAFANA_HOST}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - smre-net
+
+  # ------------------------------------- Proxy inverso + HTTPS automatico
+  caddy:
+    image: caddy:2-alpine
+    container_name: smre-caddy
+    restart: always
+    depends_on:
+      - api
+      - web
+      - keycloak
+      - grafana
+    environment:
+      WEB_HOST: ${WEB_HOST:?defina WEB_HOST en .env.prod}
+      API_HOST: ${API_HOST:?defina API_HOST en .env.prod}
+      AUTH_HOST: ${AUTH_HOST:?defina AUTH_HOST en .env.prod}
+      GRAFANA_HOST: ${GRAFANA_HOST:?defina GRAFANA_HOST en .env.prod}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL en .env.prod}
+    volumes:
+      - ./production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - smre-net
+
+networks:
+  smre-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  keycloak_data:
+  grafana_data:
+  actas_data:
+  caddy_data:
+  caddy_config:
