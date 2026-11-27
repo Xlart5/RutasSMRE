@@ -15,7 +15,10 @@
 # si falta alguna, compose se detiene con un mensaje claro.
 # ============================================================================
 
-name: smre
+# El nombre del proyecto coincide con el de docker-compose.yml de desarrollo
+# para reutilizar los mismos volumenes (base de datos, Keycloak, actas) al
+# migrar en la misma maquina. En un servidor nuevo se crean vacios.
+name: smre-backend
 
 services:
   # -------------------------------------------------- PostgreSQL + PostGIS
