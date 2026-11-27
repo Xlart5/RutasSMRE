@@ -62,7 +62,14 @@ auth.203-0-113-7.sslip.io
 grafana.203-0-113-7.sslip.io
 ```
 
-El script de preparación los genera solo con `-Ip 203.0.113.7`.
+El script de preparación los genera solo con `-Ip 203.0.113.7`, o detecta la IP
+automáticamente con `-IpAuto`.
+
+> **Ojo:** sslip.io solo funciona si la máquina tiene una **IP pública real** y
+> los puertos 80/443 llegan a ella. Detrás de un router, de un NAT o de un CGNAT
+> (el caso de un laptop doméstico y del servidor del TED) **no conecta**.
+> En ese caso use el **modo B de la sección 6** (túnel de Cloudflare), que no
+> necesita IP pública ni dominio comprado para el `sslip.io`.
 
 ---
 
@@ -128,25 +135,65 @@ chmod 600 .env.prod
 
 ## 6. Levantar el sistema
 
+Hay **dos modos** de publicación. Elija según la red donde esté la máquina.
+
+### Modo A — el servidor tiene IP pública
+
+Requiere que los puertos 80 y 443 lleguen realmente a la máquina. Caddy pide
+los certificados TLS solo.
+
 ```bash
 cd /opt/smre/smre-backend
-docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod --profile publico up -d --build
 ```
 
-La primera vez tarda varios minutos: compila la API y el panel, e inicializa
-PostgreSQL con los 837 recintos, las rutas y las tablas del CDL.
+### Modo B — red interna, NAT o laptop (recomendado para el TED y para tu laptop)
 
-Verifique:
+No abre puertos, no necesita IP pública y **la URL no cambia nunca**, aunque
+cambie la IP o se reinicie la máquina. `cloudflared` abre una conexión saliente
+hacia Cloudflare, y Cloudflare termina el TLS y reenvía al servicio interno.
+
+**Requisito:** un dominio agregado a una cuenta gratuita de Cloudflare.
+
+1. Entre a <https://one.dash.cloudflare.com> → *Networks* → *Tunnels* →
+   *Create a tunnel* → tipo **Cloudflared** → nombre `smre`.
+2. Copie el **token** que muestra la pantalla.
+3. En la pestaña *Public Hostname*, agregue estas cuatro rutas:
+
+   | Subdominio | Tipo | URL del servicio |
+   |---|---|---|
+   | `smre.tudominio.gob.bo` | HTTP | `web:3001` |
+   | `api.smre.tudominio.gob.bo` | HTTP | `api:3000` |
+   | `auth.smre.tudominio.gob.bo` | HTTP | `keycloak:8080` |
+   | `grafana.smre.tudominio.gob.bo` | HTTP | `grafana:3000` |
+
+4. Pegue el token en `.env.prod`:
+
+   ```bash
+   CLOUDFLARE_TUNNEL_TOKEN=eyJhIjoi...
+   ```
+
+5. Levante el stack:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod --profile tunel up -d --build
+   ```
+
+> Con este modo **no hace falta Caddy**, ni abrir puertos, ni IP pública.
+> Tampoco existe el problema de "la IP cambió": la URL apunta al túnel, no a la IP.
+
+### Verificar en cualquiera de los dos modos
 
 ```bash
-docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml --env-file .env.prod ps
 curl https://api.smre.tudominio.gob.bo/health
 ```
 
 Debe responder `{"status":"ok","service":"smre-api",...}`.
 
-> Caddy obtiene los certificados en el primer acceso. Si falla, revise que los
-> puertos 80 y 443 estén realmente accesibles desde internet.
+> En modo A, si el certificado no aparece, revise que los puertos 80 y 443 estén
+> accesibles desde internet. En modo B, revise que el túnel figure como
+> *Healthy* en el panel de Cloudflare.
 
 ---
 
@@ -288,15 +335,58 @@ Programe ese comando a diario con `cron` y copie los archivos fuera del servidor
 
 ## 12. Checklist de puesta en marcha
 
-- [ ] Servidor con IP pública y Docker instalado
-- [ ] Puertos 80 y 443 abiertos (sistema + nube)
-- [ ] 4 nombres DNS apuntando al servidor
+**Comunes**
+
+- [ ] Docker instalado y funcionando
 - [ ] `.env.prod` generado y copiado (permisos 600)
-- [ ] `docker compose -f docker-compose.prod.yml up -d --build` sin errores
+- [ ] Stack levantado sin errores
 - [ ] `/health` responde por HTTPS
-- [ ] Realm `smre`, clientes `smre-web` y `smre-api`, roles y usuario `admin` creados
+- [ ] Realm `smre`, clientes `smre-web` / `smre-api`, roles y usuario `admin` creados
 - [ ] Login del panel funciona
 - [ ] APKs recompiladas con `API_BASE_URL` nueva
 - [ ] App del responsable registra y sincroniza con datos móviles
 - [ ] App del CDL ingresa con su credencial y despacha
 - [ ] Respaldo de base programado
+
+**Solo modo A (IP pública)**
+
+- [ ] Puertos 80 y 443 abiertos (sistema + nube)
+- [ ] 4 nombres DNS apuntando al servidor
+- [ ] Perfil `publico` activo
+
+**Solo modo B (túnel)**
+
+- [ ] Dominio agregado a Cloudflare con nameservers activos
+- [ ] Túnel creado y en estado *Healthy*
+- [ ] 4 public hostnames configurados (`web:3001`, `api:3000`, `keycloak:8080`, `grafana:3000`)
+- [ ] `CLOUDFLARE_TUNNEL_TOKEN` en `.env.prod`
+- [ ] Perfil `tunel` activo
+
+---
+
+## 13. Trabajar en el laptop antes de ir al TED
+
+Mientras el sistema se desarrolla en tu laptop y todavía no está en el servidor
+del Tribunal, el modo B es el adecuado: el laptop queda accesible desde la calle
+por HTTPS, con datos móviles, sin abrir puertos en el router.
+
+1. Compra o consigue un dominio (≈ 12 USD/año) y agrégalo a Cloudflare.
+2. Crea el túnel una sola vez y guarda el token en `.env.prod`.
+3. Levanta con `--profile tunel`.
+
+El día de la mudanza al servidor del TED:
+
+```bash
+# En el servidor del TED
+git clone https://github.com/Xlart5/RutasSMRE.git /opt/smre
+cp /ruta/al/.env.prod /opt/smre/smre-backend/.env.prod
+cd /opt/smre/smre-backend
+docker compose -f docker-compose.prod.yml --env-file .env.prod --profile tunel up -d --build
+```
+
+El túnel se reconecta solo desde el servidor nuevo y **la URL no cambia**.
+Solo hay que detener el contenedor `smre-cloudflared` en el laptop para que no
+queden dos máquinas compitiendo por el mismo túnel.
+
+> Si más adelante el TED habilita una IP pública, cambie `--profile tunel` por
+> `--profile publico` y listo: el resto de la configuración es la misma.

@@ -4,23 +4,40 @@
 # Ejemplos:
 #   .\scripts\preparar-produccion.ps1 -Dominio smre.tedcochabamba.gob.bo
 #   .\scripts\preparar-produccion.ps1 -Ip 203.0.113.7
-#   .\scripts\preparar-produccion.ps1 -Ip 203.0.113.7 -AcmeEmail admin@ted.gob.bo
+#   .\scripts\preparar-produccion.ps1 -IpAuto
+#   .\scripts\preparar-produccion.ps1 -IpAuto -AcmeEmail admin@ted.gob.bo
 #
-# Si usa -Ip, los hosts se generan con sslip.io, que resuelve cualquier IP sin
-# necesidad de configurar DNS:  203.0.113.7 -> 203-0-113-7.sslip.io
+# -Ip / -IpAuto generan los hosts con sslip.io, que resuelve cualquier IP sin
+# configurar DNS:  203.0.113.7 -> 203-0-113-7.sslip.io
+#
+# IMPORTANTE: sslip.io solo funciona si la maquina tiene IP publica REAL y los
+# puertos 80 y 443 llegan a ella. Detras de un router, NAT o CGNAT no conecta.
+# En red interna use un tunel de Cloudflare (ver DESPLIEGUE.md, modo "tunel").
 # ============================================================================
 
 param(
     [string]$Dominio,
     [string]$Ip,
+    [switch]$IpAuto,
     [string]$AcmeEmail = "admin@example.com",
     [string]$Salida = ".env.prod"
 )
 
 $ErrorActionPreference = "Stop"
 
+if ($IpAuto) {
+    if ($Dominio -or $Ip) { throw "Use solo uno: -Dominio, -Ip o -IpAuto." }
+    Write-Host "[i] Detectando IP publica..." -ForegroundColor Cyan
+    try {
+        $Ip = (Invoke-RestMethod -Uri "https://api.ipify.org?format=text" -TimeoutSec 20).Trim()
+    } catch {
+        throw "No se pudo detectar la IP publica. Indiquela manualmente con -Ip."
+    }
+    Write-Host "[i] IP publica detectada: $Ip" -ForegroundColor Green
+}
+
 if (-not $Dominio -and -not $Ip) {
-    throw "Indique -Dominio <dominio> o -Ip <ip-publica>."
+    throw "Indique -Dominio <dominio>, -Ip <ip-publica> o -IpAuto."
 }
 if ($Dominio -and $Ip) {
     throw "Use solo uno: -Dominio o -Ip."

@@ -171,10 +171,13 @@ services:
       - smre-net
 
   # ------------------------------------- Proxy inverso + HTTPS automatico
+  # Solo se usa cuando el servidor TIENE IP publica y los puertos 80/443
+  # estan abiertos. Activar con:  --profile publico
   caddy:
     image: caddy:2-alpine
     container_name: smre-caddy
     restart: always
+    profiles: ["publico"]
     depends_on:
       - api
       - web
@@ -193,6 +196,28 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    networks:
+      - smre-net
+
+  # ------------------------------------------------ Tunel saliente (sin IP publica)
+  # Para servidores en red interna o detras de NAT/CGNAT: no abre puertos,
+  # no necesita IP publica y la URL NO cambia aunque cambie la IP o se
+  # reinicie la maquina. Cloudflare termina el TLS y reenvia al servicio
+  # interno indicado en el panel de Cloudflare (Public Hostname).
+  # Activar con:  --profile tunel
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: smre-cloudflared
+    restart: always
+    profiles: ["tunel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?defina CLOUDFLARE_TUNNEL_TOKEN en .env.prod}
+    depends_on:
+      - api
+      - web
+      - keycloak
+      - grafana
     networks:
       - smre-net
 
