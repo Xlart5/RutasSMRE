@@ -4406,3 +4406,12 @@ main.app-main:has(.pred-wrap) {
     height: 190px;
   }
 }
+/* ---------- Marcador 3D diferenciado: recintos electorales ---------- */
+.leaflet-marker-icon.smre-recinto-3d { background: transparent; border: none; }
+.recinto3d { position: relative; width: 30px; height: 38px; display: flex; align-items: center; justify-content: center; }
+.recinto3d-sombra { position: absolute; left: 50%; bottom: 2px; width: 16px; height: 6px; transform: translateX(-50%); background: radial-gradient(ellipse at center, rgba(0,0,0,.5), rgba(0,0,0,0) 72%); border-radius: 50%; }
+.recinto3d-cubo { position: relative; width: 16px; height: 16px; border-radius: 5px; transform: rotate(45deg); background: linear-gradient(135deg, #fbbf24 0%, #d97706 55%, #92400e 100%); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 3px 0 0 #b45309, 0 6px 0 0 #92400e, 0 9px 9px rgba(0,0,0,.45); }
+.recinto3d-glifo { position: absolute; top: 3px; left: 3px; width: 5px; height: 5px; border-radius: 1px; background: rgba(255,255,255,.7); box-shadow: 0 1px 1px rgba(0,0,0,.25); }
+.smre-popup-recinto { font-size: 12px; line-height: 1.45; }
+.smre-popup-recinto strong { display: block; margin-bottom: 2px; }
+

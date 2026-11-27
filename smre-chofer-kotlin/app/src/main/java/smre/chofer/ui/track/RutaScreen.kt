@@ -44,12 +44,17 @@ fun RutaScreen(vm: AppViewModel) {
     val ruta by vm.rutaZona.collectAsState()
     val cargando by vm.cargandoRutaZona.collectAsState()
     val error by vm.rutaZonaError.collectAsState()
+    val maletaUi by vm.maletaUi.collectAsState()
 
-    LaunchedEffect(Unit) { vm.cargarRutaZona() }
+    LaunchedEffect(Unit) {
+        vm.cargarRutaZona()
+        vm.cargarLugares()
+    }
 
     Box(Modifier.fillMaxSize()) {
         MapaZona(
             ruta = ruta,
+            todosLosRecintos = maletaUi.recintos.filter { it.tipo != "cdl" },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(12.dp),

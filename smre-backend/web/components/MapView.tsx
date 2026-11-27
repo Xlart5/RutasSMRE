@@ -103,6 +103,24 @@ function IconPlus() {
   );
 }
 
+// Marcador 3D diferenciado para recintos electorales (no confundir con los
+// pines numerados azules de la ruta). Un losangro extruido con volumen, sombra
+// propia y reflejo; ancla en el punto real (abajo al centro).
+function iconoRecinto3d(nombre: string): L.DivIcon {
+  const titulo = escaparHtml(nombre);
+  return L.divIcon({
+    className: 'smre-recinto-3d',
+    html:
+      `<div class="recinto3d" title="${titulo}">` +
+      '<span class="recinto3d-sombra"></span>' +
+      '<span class="recinto3d-cubo"><span class="recinto3d-glifo"></span></span>' +
+      '</div>',
+    iconSize: [30, 38],
+    iconAnchor: [15, 33],
+    popupAnchor: [0, -30],
+  });
+}
+
 function escaparHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) =>
     c === '&'
@@ -146,6 +164,7 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
   const audioRef = useRef<AudioContext | null>(null);
   const rutaLayerRef = useRef<L.LayerGroup | null>(null);
   const predLayerRef = useRef<L.LayerGroup | null>(null);
+  const recintosLayerRef = useRef<L.LayerGroup | null>(null);
   // El mapa usa canvas para el trazo GPS (más fluido), pero la ruta
   // planificada necesita SVG para animar el tramo y aplicar filtros CSS.
   const rendererRutaRef = useRef<L.SVG | null>(null);
@@ -468,6 +487,36 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     .filter((p) => p.superada)
     .map((p) => p.orden)
     .join(',');
+
+  // Capa de fondo: TODOS los recintos electorales con marcador 3D diferenciado
+  // (no interfiere con los pines numerados de la ruta, que van encima).
+  useEffect(() => {
+    const mapa = mapaRef.current;
+    recintosLayerRef.current?.remove();
+    recintosLayerRef.current = null;
+    if (!mapa || recintos.length === 0) return;
+
+    const grupo = L.layerGroup();
+    for (const r of recintos) {
+      if (!Number.isFinite(r.latitud) || !Number.isFinite(r.longitud)) continue;
+      const m = L.marker([r.latitud, r.longitud], {
+        icon: iconoRecinto3d(r.nombre),
+        title: `${r.codigo} · ${r.nombre}`,
+        zIndexOffset: -2000,
+        keyboard: false,
+        riseOnHover: true,
+      });
+      m.bindPopup(
+        `<div class="smre-popup-recinto"><strong>${escaparHtml(r.nombre)}</strong>` +
+          `<div>${escaparHtml(r.codigo)}</div>` +
+          (r.direccion ? `<div>${escaparHtml(r.direccion)}</div>` : '') +
+          '</div>',
+      );
+      grupo.addLayer(m);
+    }
+    grupo.addTo(mapa);
+    recintosLayerRef.current = grupo;
+  }, [recintos]);
 
   // Dibuja la ruta planificada y los recintos numerados
   useEffect(() => {

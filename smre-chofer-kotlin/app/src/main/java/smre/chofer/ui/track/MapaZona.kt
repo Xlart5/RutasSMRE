@@ -43,6 +43,7 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import smre.chofer.data.Lugar
 import smre.chofer.data.RutaZona
 import smre.chofer.ui.theme.Gold
 import smre.chofer.ui.theme.GoldLight
@@ -60,6 +61,8 @@ import kotlin.math.roundToInt
 fun MapaZona(
     ruta: RutaZona?,
     modifier: Modifier = Modifier,
+    /** Todos los recintos electorales; se dibujan con marcador 3D diferenciado. */
+    todosLosRecintos: List<Lugar> = emptyList(),
 ) {
     val mapaRef = remember { mutableStateOf<MapView?>(null) }
     val clave = remember { mutableStateOf<String?>(null) }
@@ -128,6 +131,34 @@ fun MapaZona(
                             icono = pinOrigen(mapa.context),
                             anclaInferior = false,
                         )
+                    }
+
+                    // Capa de fondo con TODOS los recintos electorales en
+                    // marcador 3D diferenciado (no confundir con los pines
+                    // numerados azules de la ruta asignada).
+                    mapa.overlays.removeAll { it is Marker && it.id == RECINTO_3D_ID }
+                    val asignados = ruta?.paradas.orEmpty()
+                        .mapNotNull { it.codigo.uppercase() }.toSet()
+                    val iconoRecinto = pinRecinto3d(mapa.context)
+                    todosLosRecintos.forEach { recinto ->
+                        val la = recinto.latitud ?: return@forEach
+                        val lo = recinto.longitud ?: return@forEach
+                        if (!la.isFinite() || !lo.isFinite()) return@forEach
+                        if (recinto.codigo.uppercase() in asignados) return@forEach
+                        val m = Marker(mapa).apply {
+                            id = RECINTO_3D_ID
+                            position = GeoPoint(la, lo)
+                            title = recinto.nombre
+                            snippet = listOfNotNull(
+                                recinto.codigo,
+                                recinto.municipio,
+                                recinto.provincia,
+                            ).joinToString(" · ")
+                            icon = iconoRecinto
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        }
+                        // Añadir al fondo para no tapar la ruta ni los pines.
+                        mapa.overlays.add(0, m)
                     }
 
                     val todos = via + ruta?.paradas
@@ -376,3 +407,5 @@ private fun marcador(
         mapa.overlays.add(this)
     }
 }
+private const val RECINTO_3D_ID = "smre-recinto-3d"
+

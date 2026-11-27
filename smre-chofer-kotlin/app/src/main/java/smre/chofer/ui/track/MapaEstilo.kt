@@ -9,6 +9,7 @@ import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.view.animation.LinearInterpolator
@@ -112,6 +113,90 @@ private fun dibujarEstrella(lienzo: Canvas, cx: Float, cy: Float, radio: Float, 
     }
     estrella.close()
     lienzo.drawPath(estrella, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+}
+
+/** Marcador 3D diferenciado para recintos electorales.
+ *
+ * Un losango (rombo) extruido con volumen, degradado ámbar, aro blanco, luz
+ * interna y sombra propia. Distinto de los pines azules numerados de la ruta.
+ */
+internal fun pinRecinto3d(contexto: Context): BitmapDrawable {
+    val ancho = 96
+    val alto = 122
+    val bitmap = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+    val lienzo = Canvas(bitmap)
+
+    val cx = ancho / 2f
+    val cy = 48f
+    val r = 25f
+    val prof = 8f // altura 3D
+
+    fun losango(cxL: Float, cyL: Float, rL: Float): Path = Path().apply {
+        moveTo(cxL, cyL - rL)
+        lineTo(cxL + rL, cyL)
+        lineTo(cxL, cyL + rL)
+        lineTo(cxL - rL, cyL)
+        close()
+    }
+
+    // Sombra proyectada en el suelo (anillo claro + disco oscuro difuso).
+    lienzo.drawOval(
+        RectF(cx - r * 0.9f, alto - 26f, cx + r * 0.9f, alto - 14f),
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(70, 255, 255, 255) },
+    )
+    lienzo.drawOval(
+        RectF(cx - r * 0.72f, alto - 23f, cx + r * 0.72f, alto - 16f),
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(120, 15, 23, 42) },
+    )
+
+    // Cara lateral (extrusión) y punta que marca el punto exacto.
+    val lateral = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.parseColor("#92400E") }
+    lienzo.drawPath(losango(cx, cy + prof, r), lateral)
+    val punta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.parseColor("#78350F") }
+    lienzo.drawPath(
+        Path().apply {
+            moveTo(cx - r * 0.35f, cy + r * 0.75f)
+            lineTo(cx, cy + r + prof + 6f)
+            lineTo(cx + r * 0.35f, cy + r * 0.75f)
+            close()
+        },
+        punta,
+    )
+
+    // Cara superior con degradado ámbar (luz arriba-izquierda, sombra abajo).
+    val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(
+            cx - r, cy - r, cx + r, cy + r,
+            AColor.parseColor("#FCD34D"), AColor.parseColor("#B45309"),
+            Shader.TileMode.CLAMP,
+        )
+    }
+    lienzo.drawPath(losango(cx, cy, r), relleno)
+
+    // Reflejo interior arriba-izquierda.
+    lienzo.drawPath(
+        Path().apply {
+            moveTo(cx, cy - r)
+            lineTo(cx + r * 0.45f, cy - r * 0.25f)
+            lineTo(cx, cy + r * 0.15f)
+            lineTo(cx - r * 0.45f, cy - r * 0.25f)
+            close()
+        },
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(90, 255, 255, 255) },
+    )
+
+    // Aro blanco.
+    lienzo.drawPath(
+        losango(cx, cy, r),
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = AColor.WHITE
+            strokeWidth = 5f
+            strokeJoin = Paint.Join.ROUND
+        },
+    )
+
+    return BitmapDrawable(contexto.resources, bitmap)
 }
 
 /** Punto de origen: anillos concéntricos azules, sin punta. */
