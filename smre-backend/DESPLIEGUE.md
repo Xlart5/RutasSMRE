@@ -155,19 +155,38 @@ hacia Cloudflare, y Cloudflare termina el TLS y reenvía al servicio interno.
 
 **Requisito:** un dominio agregado a una cuenta gratuita de Cloudflare.
 
-1. Entre a <https://one.dash.cloudflare.com> → *Networks* → *Tunnels* →
+1. Entre a <https://one.dash.cloudflare.com> → **Networking → Tunnels** →
    *Create a tunnel* → tipo **Cloudflared** → nombre `smre`.
 2. Copie el **token** que muestra la pantalla.
-3. En la pestaña *Public Hostname*, agregue estas cuatro rutas:
 
-   | Subdominio | Tipo | URL del servicio |
-   |---|---|---|
-   | `smre.tudominio.gob.bo` | HTTP | `web:3001` |
-   | `api.smre.tudominio.gob.bo` | HTTP | `api:3000` |
-   | `auth.smre.tudominio.gob.bo` | HTTP | `keycloak:8080` |
-   | `grafana.smre.tudominio.gob.bo` | HTTP | `grafana:3000` |
+   > La interfaz de Cloudflare cambia con frecuencia y el token es largo: si se
+   > copia a mano o se transcribe, se corrompe y el túnel responde
+   > `Invalid tunnel secret`. Use siempre el botón **Copy** y guárdelo con
+   > `scripts/pegar-token.ps1`, que lo valida antes de escribirlo.
 
-4. Pegue el token en `.env.prod`:
+3. Publique las cuatro rutas. En la interfaz actual de Cloudflare ya **no**
+   existe la pestaña *Public Hostname*: ahora es **túnel → pestaña Routes →
+   Add route → Published application**.
+
+   | Subdomain | Domain | Path | Service URL |
+   |---|---|---|---|
+   | *(vacío)* | `tudominio.gob.bo` | *(vacío)* | `http://web:3001` |
+   | `api` | `tudominio.gob.bo` | *(vacío)* | `http://api:3000` |
+   | `auth` | `tudominio.gob.bo` | *(vacío)* | `http://keycloak:8080` |
+   | `grafana` | `tudominio.gob.bo` | *(vacío)* | `http://grafana:3000` |
+
+   La URL de servicio debe llevar **`http://`** delante (la interfaz nueva lo
+   exige) y el puerto es el interno del contenedor. El HTTPS lo pone Cloudflare
+   en el borde.
+
+4. Guarde el token en `.env.prod` con el validador:
+
+   ```powershell
+   .\scripts\pegar-token.ps1
+   ```
+
+   Lo pide por consola, comprueba que el token esté completo y reinicia el
+   contenedor del túnel. Si prefiere hacerlo a mano:
 
    ```bash
    CLOUDFLARE_TUNNEL_TOKEN=eyJhIjoi...
@@ -358,8 +377,8 @@ Programe ese comando a diario con `cron` y copie los archivos fuera del servidor
 
 - [ ] Dominio agregado a Cloudflare con nameservers activos
 - [ ] Túnel creado y en estado *Healthy*
-- [ ] 4 public hostnames configurados (`web:3001`, `api:3000`, `keycloak:8080`, `grafana:3000`)
-- [ ] `CLOUDFLARE_TUNNEL_TOKEN` en `.env.prod`
+- [ ] 4 rutas publicadas (`http://web:3001`, `http://api:3000`, `http://keycloak:8080`, `http://grafana:3000`)
+- [ ] `CLOUDFLARE_TUNNEL_TOKEN` en `.env.prod` (validado con `pegar-token.ps1`)
 - [ ] Perfil `tunel` activo
 
 ---

@@ -76,14 +76,74 @@ if (-not $existingRealm) {
   Write-Host "[=] Realm '$Realm' ya existe"
 }
 
+function Set-KcProp {
+  param($Objeto, [string]$Nombre, $Valor)
+  if ($Objeto.PSObject.Properties.Name -contains $Nombre) { $Objeto.$Nombre = $Valor }
+  else { $Objeto | Add-Member -NotePropertyName $Nombre -NotePropertyValue $Valor -Force }
+}
+
 function Ensure-Client {
   param([string]$ClientId, [hashtable]$Representation)
-  $found = @(Invoke-Kc -Method Get -Path "/realms/$Realm/clients?clientId=$ClientId" | Where-Object { $_ })
-  if ($found.Count -eq 0) {
+  $res = Invoke-Kc -Method Get -Path "/realms/$Realm/clients?clientId=$ClientId"
+
+  # Keycloak devuelve un arreglo; segun como lo envuelva PowerShell puede
+  # llegar anidado. Se aplana para quedarse con los objetos cliente reales.
+  $lista = @()
+  foreach ($item in @($res)) {
+    if ($null -eq $item) { continue }
+    if ($item -is [System.Array]) { $lista += @($item) } else { $lista += $item }
+  }
+
+  if ($lista.Count -eq 0) {
     Invoke-Kc -Method Post -Path "/realms/$Realm/clients" -Body $Representation | Out-Null
     Write-Host "[+] Cliente '$ClientId' creado"
+    return
+  }
+
+  # El cliente ya existe: se fusionan SOLO los campos indicados (por ejemplo
+  # redirectUris al cambiar de localhost a un dominio publico). Se envia la
+  # representacion completa porque Keycloak reemplaza el objeto entero.
+  $actual = @($lista)[0]
+  if ($actual -is [System.Array]) { $actual = $actual[0] }
+  $cambio = $false
+
+  foreach ($clave in $Representation.Keys) {
+    $nuevo = $Representation[$clave]
+    if ($nuevo -is [array]) {
+      $viejo = @($actual.$clave)
+      if ((($viejo | Sort-Object) -join '|') -ne ((@($nuevo) | Sort-Object) -join '|')) {
+        Set-KcProp $actual $clave $nuevo
+        $cambio = $true
+      }
+    }
+    elseif ($nuevo -is [hashtable]) {
+      $fusion = @{}
+      if ($actual.$clave) {
+        $actual.$clave.PSObject.Properties | ForEach-Object { $fusion[$_.Name] = $_.Value }
+      }
+      $distinto = $false
+      foreach ($k in $nuevo.Keys) {
+        if ($fusion[$k] -ne $nuevo[$k]) { $distinto = $true }
+        $fusion[$k] = $nuevo[$k]
+      }
+      if ($distinto) {
+        Set-KcProp $actual $clave $fusion
+        $cambio = $true
+      }
+    }
+    else {
+      if ($actual.$clave -ne $nuevo) {
+        Set-KcProp $actual $clave $nuevo
+        $cambio = $true
+      }
+    }
+  }
+
+  if ($cambio) {
+    Invoke-Kc -Method Put -Path "/realms/$Realm/clients/$($actual.id)" -Body $actual | Out-Null
+    Write-Host "[+] Cliente '$ClientId' actualizado"
   } else {
-    Write-Host "[=] Cliente '$ClientId' ya existe"
+    Write-Host "[=] Cliente '$ClientId' ya existe (sin cambios)"
   }
 }
 

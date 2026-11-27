@@ -12,15 +12,15 @@ android {
         applicationId = "bo.gob.ted.smre_cdl"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
         resourceConfigurations += listOf("es", "en")
         // Servidor del SMRE. Por defecto la IP LAN de pruebas; en campo se
         // reemplaza por la URL HTTPS del túnel/VPN institucional desde la
         // pantalla de acceso (campo "Servidor"). Sin clave de Google.
         // URL HTTPS del túnel de pruebas: el celular del CDL no depende de la
         // Wi-Fi local. En producción reemplazar por la VPN/dominio definitivo.
-        buildConfigField("String", "API_BASE_URL", "\"https://dom-any-brown-handhelds.trycloudflare.com\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://api.smre.site\"")
     }
 
     buildTypes {

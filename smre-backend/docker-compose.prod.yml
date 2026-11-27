@@ -118,8 +118,11 @@ services:
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD en .env.prod}
-      # Keycloak vive detras de Caddy: debe confiar en las cabeceras X-Forwarded-*
-      KC_HOSTNAME: https://${AUTH_HOST}
+      # Keycloak vive detras del proxy (Caddy o el tunel): debe confiar en las
+      # cabeceras X-Forwarded-*. KC_HOSTNAME va SIN esquema a proposito: si se
+      # le pasa "https://host", Keycloak 24 construye el issuer duplicando el
+      # esquema (https://https//host). El esquema lo toma de X-Forwarded-Proto.
+      KC_HOSTNAME: ${AUTH_HOST}
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: "false"
