@@ -122,9 +122,6 @@ function Clock() {
   );
 }
 
-const GRAFANA_URL =
-  process.env.NEXT_PUBLIC_GRAFANA_URL || 'http://localhost:3002';
-
 const NAV: NavItem[] = [
   { href: '/', label: 'En vivo', icon: <IconLive /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
@@ -220,18 +217,10 @@ export default function AppShell({ children, scroll = true, bleed = false }: Pro
               {item.label}
             </Link>
           ))}
-          <a
-            className="nav-link"
-            href={`${GRAFANA_URL}/d/smre-operacion`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <Link className="nav-link" href="/grafana" aria-current={activo('/grafana') ? 'page' : undefined}>
             <IconChart />
             Analítica
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ opacity: 0.7 }}>
-              <path d="M14 4h6v6M20 4 10 14M18 14v6H4V6h6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </a>
+          </Link>
         </nav>
 
         <div className="header-actions">
@@ -284,15 +273,10 @@ export default function AppShell({ children, scroll = true, bleed = false }: Pro
               {item.label}
             </Link>
           ))}
-          <a
-            className="drawer__link"
-            href={`${GRAFANA_URL}/d/smre-operacion`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <Link className="drawer__link" href="/grafana">
             <IconChart />
             Analítica
-          </a>
+          </Link>
         </div>
         <div className="divider" />
         <UserMenu variant="drawer" />

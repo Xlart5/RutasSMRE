@@ -10,9 +10,6 @@ const HistorialMap = dynamic(() => import('../components/HistorialMap'), {
   ssr: false,
 });
 
-const GRAFANA_URL =
-  process.env.NEXT_PUBLIC_GRAFANA_URL || 'http://localhost:3002';
-
 type Ruta = {
   ruta_id: string;
   puntos: number;
@@ -322,14 +319,9 @@ export default function Historial() {
           </div>
 
           <div className="stack stack-sm side-foot side-routes">
-            <a
-              className="btn btn-ghost btn-sm"
-              href={`${GRAFANA_URL}/d/smre-predictivo`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Analítica y regresión en Grafana ↗
-            </a>
+            <Link className="btn btn-ghost btn-sm" href="/grafana?d=smre-predictivo">
+              Analítica y regresión en Grafana →
+            </Link>
             <Link className="btn btn-ghost btn-sm" href="/maletas">
               Maletas electorales →
             </Link>

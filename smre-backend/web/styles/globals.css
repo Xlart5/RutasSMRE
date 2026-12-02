@@ -4415,3 +4415,13 @@ main.app-main:has(.pred-wrap) {
 .smre-popup-recinto { font-size: 12px; line-height: 1.45; }
 .smre-popup-recinto strong { display: block; margin-bottom: 2px; }
 
+/* ---------- Grafana integrada dentro del sistema ---------- */
+.grafana-embed { display:flex; flex-direction:column; height:100%; min-height:0; }
+.grafana-embed__bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--surface-1); flex:0 0 auto; }
+.grafana-embed__tabs { display:flex; gap:8px; }
+.grafana-embed__tab { padding:6px 12px; border-radius:8px; border:1px solid var(--border); color:var(--text); text-decoration:none; font-size:13px; font-weight:600; }
+.grafana-embed__tab.active { background:var(--surface-3); border-color:var(--text-muted); }
+.grafana-embed__volver { color:var(--text-muted); text-decoration:none; font-size:13px; }
+.grafana-embed__frame-wrap { flex:1 1 auto; min-height:0; background:var(--surface-2); }
+.grafana-embed__frame { width:100%; height:100%; border:0; display:block; }
+
