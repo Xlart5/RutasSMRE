@@ -40,7 +40,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Puntos GPS (24 h)",
+      "title": "Puntos GPS (rango)",
       "datasource": { "type": "postgres", "uid": "smre-pg" },
       "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
       "targets": [
@@ -48,7 +48,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*)::int AS value\nFROM puntos_gps\nWHERE timestamp_evento >= now() - interval '24 hours'"
+          "rawSql": "SELECT count(*)::int AS value\nFROM puntos_gps\nWHERE $__timeFilter(timestamp_evento)"
         }
       ],
       "options": {
@@ -109,7 +109,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Precisión GPS promedio (5 min)",
+      "title": "Precisión GPS promedio (rango)",
       "datasource": { "type": "postgres", "uid": "smre-pg" },
       "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
       "targets": [
@@ -117,7 +117,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT round(avg(precision_metros)::numeric, 1) AS value\nFROM puntos_gps\nWHERE timestamp_evento >= now() - interval '5 minutes'\n  AND precision_metros IS NOT NULL"
+          "rawSql": "SELECT round(avg(precision_metros)::numeric, 1) AS value\nFROM puntos_gps\nWHERE $__timeFilter(timestamp_evento)\n  AND precision_metros IS NOT NULL"
         }
       ],
       "options": {
@@ -131,7 +131,7 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "unit": "m",
+          "unit": "lengthm",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -353,7 +353,7 @@
             "stacking": { "group": "A", "mode": "none" },
             "thresholdsStyle": { "mode": "dashed" }
           },
-          "unit": "m",
+          "unit": "lengthm",
           "thresholds": {
             "mode": "absolute",
             "steps": [

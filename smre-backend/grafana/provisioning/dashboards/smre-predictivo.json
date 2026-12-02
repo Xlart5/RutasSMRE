@@ -101,7 +101,7 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "fixed", "fixedColor": "purple" },
-          "unit": "m",
+          "unit": "lengthm",
           "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] }
         },
         "overrides": []
