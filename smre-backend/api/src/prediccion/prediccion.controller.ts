@@ -1,7 +1,9 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Roles } from '../auth/roles.decorator';
 import { PrediccionService } from './prediccion.service';
 import { TipoEleccion } from './datos-maletas';
 
+@Roles('admin', 'monitor')
 @Controller('prediccion')
 export class PrediccionController {
   constructor(private readonly prediccion: PrediccionService) {}

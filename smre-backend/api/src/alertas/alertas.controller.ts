@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator';
 import { AlertasService } from './alertas.service';
 import { CrearAlertaDto } from './dto/crear-alerta.dto';
@@ -7,6 +7,7 @@ import { CrearAlertaDto } from './dto/crear-alerta.dto';
 export class AlertasController {
   constructor(private readonly alertasService: AlertasService) {}
 
+  @Roles('admin', 'monitor')
   @Get()
   async listar(@Query('estado') estado?: string) {
     return this.alertasService.listar(estado);
@@ -24,8 +25,9 @@ export class AlertasController {
     return this.alertasService.registrarManual(dto);
   }
 
+  @Roles('admin', 'monitor')
   @Patch(':id/cerrar')
-  async cerrar(@Param('id') id: string) {
-    return this.alertasService.cerrar(Number(id));
+  async cerrar(@Param('id', ParseIntPipe) id: number) {
+    return this.alertasService.cerrar(id);
   }
 }

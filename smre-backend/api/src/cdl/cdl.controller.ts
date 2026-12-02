@@ -4,12 +4,15 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator';
 import { Public } from '../auth/public.decorator';
+import { RateLimitGuard } from '../auth/rate-limit.guard';
 import { CdlService } from './cdl.service';
 import { CrearOperadorCdlDto } from './dto/crear-operador-cdl.dto';
 import { RegistrarDispositivoCdlDto } from './dto/registrar-dispositivo-cdl.dto';
@@ -35,7 +38,7 @@ export class CdlController {
     );
   }
 
-  @Roles('admin', 'monitor', 'cdl')
+  @Roles('admin', 'monitor')
   @Get('operadores')
   listarOperadores() {
     return this.cdl.listarOperadores();
@@ -43,26 +46,30 @@ export class CdlController {
 
   @Roles('admin')
   @Delete('operadores/:id')
-  desactivar(@Param('id') id: string) {
+  desactivar(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     return this.cdl.desactivarOperador(id);
   }
 
   /** La credencial original se muestra una sola vez; aquí se puede regenerar. */
   @Roles('admin')
   @Post('operadores/:id/credencial')
-  regenerarCredencial(@Param('id') id: string) {
+  regenerarCredencial(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
     return this.cdl.regenerarCredencial(id);
   }
 
   // -------------------------------------------------------------- dispositivo
 
   @Public()
+  @UseGuards(RateLimitGuard)
   @Post('registrar')
   registrarDispositivo(@Body() dto: RegistrarDispositivoCdlDto) {
     return this.cdl.registrarDispositivo(dto);
   }
 
   @Public()
+  @UseGuards(RateLimitGuard)
   @Post('acceso')
   acceso(@Body() dto: AccesoCdlDto) {
     return this.cdl.acceso(dto);
@@ -91,7 +98,7 @@ export class CdlController {
 
   // ------------------------------------------------------------- monitoreo web
 
-  @Roles('cdl', 'monitor', 'admin')
+  @Roles('admin', 'monitor')
   @Get('escaneos')
   escaneos(
     @Query('linea') linea?: string,
@@ -109,7 +116,7 @@ export class CdlController {
     });
   }
 
-  @Roles('cdl', 'monitor', 'admin')
+  @Roles('admin', 'monitor')
   @Get('resumen')
   resumen() {
     return this.cdl.resumen();

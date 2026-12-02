@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -81,7 +82,13 @@ export class DispositivosService implements OnModuleInit {
   }
 
   private get sal(): string {
-    return process.env.DEVICE_HASH_PEPPER || 'smre-dispositivo-hash-2026';
+    const valor = process.env.DEVICE_HASH_PEPPER;
+    if (!valor && process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'DEVICE_HASH_PEPPER es obligatorio en producción: no se puede hashear el IMEI con el valor por defecto',
+      );
+    }
+    return valor || 'smre-dispositivo-hash-2026';
   }
 
   private hashImei(imei: string): string {
@@ -93,6 +100,24 @@ export class DispositivosService implements OnModuleInit {
   private ultimos(imei: string): string {
     const limpio = imei.trim();
     return limpio.length <= 4 ? limpio : limpio.slice(-4);
+  }
+
+  /**
+   * UUID v3 (MD5) equivalente a `UUID.nameUUIDFromBytes` de Java. La app del
+   * responsable deriva el choferId del identificador del dispositivo; el
+   * servidor lo recalcula para que nadie pueda inventar un choferId ajeno.
+   */
+  private uuidChofer(identificador: string): string {
+    const hash = createHash('md5')
+      .update(`smre:chofer:${identificador}`, 'utf8')
+      .digest();
+    hash[6] = (hash[6] & 0x0f) | 0x30;
+    hash[8] = (hash[8] & 0x3f) | 0x80;
+    const h = hash.toString('hex');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(
+      16,
+      20,
+    )}-${h.slice(20)}`;
   }
 
   private resumen(fila: FilaDispositivo) {
@@ -144,10 +169,21 @@ export class DispositivosService implements OnModuleInit {
    */
   async registrar(dto: RegistrarDispositivoDto) {
     const imei = dto.imei.trim();
+    const choferEsperado = this.uuidChofer(imei);
+    if (String(dto.choferId).toLowerCase() !== choferEsperado) {
+      throw new BadRequestException(
+        'El identificador del chofer no corresponde al dispositivo. Reinstale la app y vuelva a registrarse.',
+      );
+    }
     const hash = this.hashImei(imei);
     const existente = await this.buscarPorHash(hash);
 
     if (existente) {
+      if (existente.chofer_id !== choferEsperado) {
+        throw new ForbiddenException(
+          'El registro del dispositivo no coincide con su identificador. Comuníquese con el administrador.',
+        );
+      }
       if (existente.fingerprint !== dto.fingerprint.trim()) {
         throw new ConflictException(
           `El IMEI …${existente.imei_ultimos} ya está registrado en otro dispositivo. ` +

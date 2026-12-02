@@ -150,7 +150,7 @@ function normalizarLugar(fila: any): RecintoFila {
  *  - QR firmado con HMAC-SHA256 (anti-falsificación).
  *  - Cadena de estados con geocerca obligatoria de 300 m.
  *  - Catálogo de recintos y CDL con coordenadas.
- *  - Actas de entrega/recojo almacenadas en local o MinIO.
+ *  - Actas de entrega/recojo almacenadas en el volumen local.
  */
 @Injectable()
 export class MaletasService {
@@ -573,49 +573,69 @@ export class MaletasService {
       }
     }
 
-    const r = await this.db.pool.query(
-      `INSERT INTO maletas
-         (codigo_qr, recinto_id, cdl_id, descripcion, creada_por, estado)
-       VALUES ($1, $2, $3, $4, $5, 'registrada')
-       RETURNING id`,
-      [
-        codigo,
-        recinto?.id ?? null,
-        cdl.id,
-        dto.descripcion?.trim() || null,
-        actor,
-      ],
-    );
+    // Alta de la maleta y su evento inicial en una sola transacción. Si dos
+    // escaneos simultáneos intentan registrar el mismo QR, la restricción
+    // UNIQUE decide y se responde con un conflicto claro.
+    const cliente = await this.db.pool.connect();
+    try {
+      await cliente.query('BEGIN');
 
-    await this.db.pool.query(
-      `INSERT INTO maleta_eventos
-         (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud,
-          posicion, actor, metadata)
-       VALUES ($1, 'registro', NULL, 'registrada',
-               $2::double precision, $3::double precision,
-               CASE WHEN $2::double precision IS NOT NULL
-                         AND $3::double precision IS NOT NULL
-                    THEN ST_SetSRID(
-                           ST_MakePoint($3::double precision, $2::double precision),
-                           4326
-                         )::geography
-                    ELSE NULL END,
-               $4, $5::jsonb)`,
-      [
-        r.rows[0].id,
-        dto.latitud,
-        dto.longitud,
-        actor,
-        JSON.stringify({
-          lugar: 'cdl',
-          lugarCodigo: cdl.codigo,
-          lugarNombre: cdl.nombre,
-          distanciaMetros: geo.distanciaMetros,
-          radioMetros: RADIO_GEOCERCA_M,
-          recintoCodigo: recinto?.codigo ?? null,
-        }),
-      ],
-    );
+      const r = await cliente.query(
+        `INSERT INTO maletas
+           (codigo_qr, recinto_id, cdl_id, descripcion, creada_por, estado)
+         VALUES ($1, $2, $3, $4, $5, 'registrada')
+         RETURNING id`,
+        [
+          codigo,
+          recinto?.id ?? null,
+          cdl.id,
+          dto.descripcion?.trim() || null,
+          actor,
+        ],
+      );
+
+      await cliente.query(
+        `INSERT INTO maleta_eventos
+           (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud,
+            posicion, actor, metadata)
+         VALUES ($1, 'registro', NULL, 'registrada',
+                 $2::double precision, $3::double precision,
+                 CASE WHEN $2::double precision IS NOT NULL
+                           AND $3::double precision IS NOT NULL
+                      THEN ST_SetSRID(
+                             ST_MakePoint($3::double precision, $2::double precision),
+                             4326
+                           )::geography
+                      ELSE NULL END,
+                 $4, $5::jsonb)`,
+        [
+          r.rows[0].id,
+          dto.latitud,
+          dto.longitud,
+          actor,
+          JSON.stringify({
+            lugar: 'cdl',
+            lugarCodigo: cdl.codigo,
+            lugarNombre: cdl.nombre,
+            distanciaMetros: geo.distanciaMetros,
+            radioMetros: RADIO_GEOCERCA_M,
+            recintoCodigo: recinto?.codigo ?? null,
+          }),
+        ],
+      );
+
+      await cliente.query('COMMIT');
+    } catch (error: any) {
+      await cliente.query('ROLLBACK');
+      if (error?.code === '23505') {
+        throw new ConflictException(
+          `La maleta ${codigo} ya está registrada. Escanee para continuar su cadena de estados.`,
+        );
+      }
+      throw error;
+    } finally {
+      cliente.release();
+    }
 
     return {
       ...(await this.detalle(codigo)),
@@ -958,10 +978,10 @@ export class MaletasService {
       sets.push(`acta_recojo_mime = $${params.length}`);
     }
 
-    await this.db.pool.query(
-      `UPDATE maletas SET ${sets.join(', ')} WHERE id = $1`,
-      params,
-    );
+    // Actualización condicional: solo avanza si el estado sigue siendo el que
+    // se leyó al inicio. Evita que dos escaneos simultáneos salten la cadena.
+    params.push(actual.estado);
+    const paramEstado = params.length;
 
     const metadata = {
       lugar: transicion?.lugar ?? null,
@@ -976,34 +996,59 @@ export class MaletasService {
       almacenamiento: this.storage.driverActual,
     };
 
-    await this.db.pool.query(
-      `INSERT INTO maleta_eventos
-         (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud,
-          posicion, actor, foto_key, foto_mime, observaciones, metadata)
-       VALUES ($1, $2, $3, $4,
-               $5::double precision, $6::double precision,
-               CASE WHEN $5::double precision IS NOT NULL
-                         AND $6::double precision IS NOT NULL
-                    THEN ST_SetSRID(
-                           ST_MakePoint($6::double precision, $5::double precision),
-                           4326
-                         )::geography
-                    ELSE NULL END,
-               $7, $8, $9, $10, $11::jsonb)`,
-      [
-        actual.id,
-        dto.tipo,
-        actual.estado,
-        nuevoEstado,
-        dto.latitud ?? null,
-        dto.longitud ?? null,
-        actor,
-        fotoKey,
-        file?.mimetype ?? null,
-        dto.observaciones?.trim() || null,
-        JSON.stringify(metadata),
-      ],
-    );
+    // Estado + evento en una sola transacción: no puede quedar estado nuevo
+    // sin su evento de bitácora (ni al revés).
+    const cliente = await this.db.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+
+      const actualizacion = await cliente.query(
+        `UPDATE maletas SET ${sets.join(', ')}
+         WHERE id = $1 AND estado = $${paramEstado}`,
+        params,
+      );
+      if ((actualizacion.rowCount ?? 0) === 0) {
+        throw new ConflictException(
+          `La maleta ${codigo} cambió de estado mientras se procesaba el evento. Actualice y vuelva a escanear.`,
+        );
+      }
+
+      await cliente.query(
+        `INSERT INTO maleta_eventos
+           (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud,
+            posicion, actor, foto_key, foto_mime, observaciones, metadata)
+         VALUES ($1, $2, $3, $4,
+                 $5::double precision, $6::double precision,
+                 CASE WHEN $5::double precision IS NOT NULL
+                           AND $6::double precision IS NOT NULL
+                      THEN ST_SetSRID(
+                             ST_MakePoint($6::double precision, $5::double precision),
+                             4326
+                           )::geography
+                      ELSE NULL END,
+                 $7, $8, $9, $10, $11::jsonb)`,
+        [
+          actual.id,
+          dto.tipo,
+          actual.estado,
+          nuevoEstado,
+          dto.latitud ?? null,
+          dto.longitud ?? null,
+          actor,
+          fotoKey,
+          file?.mimetype ?? null,
+          dto.observaciones?.trim() || null,
+          JSON.stringify(metadata),
+        ],
+      );
+
+      await cliente.query('COMMIT');
+    } catch (error) {
+      await cliente.query('ROLLBACK');
+      throw error;
+    } finally {
+      cliente.release();
+    }
 
     const detalle = await this.detalle(codigo);
     return {

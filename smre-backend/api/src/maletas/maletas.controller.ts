@@ -32,6 +32,7 @@ export class MaletasController {
   }
 
   /** Lista maletas con filtros por estado, ruta o texto. */
+  @Roles('admin', 'monitor')
   @Get()
   listar(
     @Query('estado') estado?: string,
@@ -43,6 +44,7 @@ export class MaletasController {
   }
 
   /** KPIs de trazabilidad (antes de :codigo para evitar colisión). */
+  @Roles('admin', 'monitor')
   @Get('estadisticas')
   estadisticas() {
     return this.maletas.estadisticas();
@@ -98,12 +100,14 @@ export class MaletasController {
   }
 
   /** Detalle con bitácora de eventos. */
+  @Roles('admin', 'monitor')
   @Get(':codigo')
   detalle(@Param('codigo') codigo: string) {
     return this.maletas.detalle(codigo.toUpperCase());
   }
 
   /** Imagen PNG del QR firmado. */
+  @Roles('admin', 'monitor')
   @Get(':codigo/qr')
   async qr(@Param('codigo') codigo: string, @Res() res: Response) {
     const png = await this.maletas.qrPng(codigo.toUpperCase());
@@ -134,6 +138,7 @@ export class MaletasController {
   }
 
   /** Descarga/visualiza el acta de entrega o recojo. */
+  @Roles('admin', 'monitor')
   @Get(':codigo/acta')
   async acta(
     @Param('codigo') codigo: string,

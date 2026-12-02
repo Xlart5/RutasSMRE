@@ -105,7 +105,13 @@ export class CdlService implements OnModuleInit {
   }
 
   private get sal(): string {
-    return process.env.DEVICE_HASH_PEPPER || 'smre-dispositivo-hash-2026';
+    const valor = process.env.DEVICE_HASH_PEPPER;
+    if (!valor && process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'DEVICE_HASH_PEPPER es obligatorio en producción: no se puede hashear la credencial CDL con el valor por defecto',
+      );
+    }
+    return valor || 'smre-dispositivo-hash-2026';
   }
 
   private hash(valor: string): string {

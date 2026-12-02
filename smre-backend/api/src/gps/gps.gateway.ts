@@ -8,36 +8,56 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { KeycloakTokenService } from '../auth/keycloak-token.service';
+import { origenPermitido } from '../common/cors';
 
-@WebSocketGateway({ cors: true, namespace: '/gps' })
+const ROLES_PANEL = ['admin', 'monitor'];
+
+@WebSocketGateway({
+  cors: {
+    origin: (origin: string | undefined, callback: any) =>
+      origenPermitido(origin) ? callback(null, true) : callback(null, false),
+    credentials: true,
+    methods: ['GET', 'POST'],
+  },
+  namespace: '/gps',
+})
 export class GpsGateway implements OnGatewayConnection {
   constructor(private readonly keycloak: KeycloakTokenService) {}
 
   @WebSocketServer()
   server: Server;
 
-  /** Valida el token del handshake antes de aceptar la conexión. */
+  /**
+   * Valida el token del handshake antes de aceptar la conexión y exige un rol
+   * de panel (admin o monitor). Un chofer no debe recibir posiciones de otros.
+   */
   async handleConnection(client: Socket): Promise<void> {
-    if (process.env.AUTH_ENABLED !== 'true') return;
+    const authRequerida =
+      process.env.AUTH_ENABLED === 'true' ||
+      process.env.NODE_ENV === 'production';
+    if (!authRequerida) return;
 
     const token =
       client.handshake.auth?.token || client.handshake.query?.token || '';
     try {
       if (!token) throw new Error('sin token');
-      client.data.user = await this.keycloak.verificar(String(token));
+      const usuario = await this.keycloak.verificar(String(token));
+      const roles: string[] = usuario?.realm_access?.roles ?? [];
+      if (!ROLES_PANEL.some((rol) => roles.includes(rol))) {
+        throw new Error('rol insuficiente');
+      }
+      client.data.user = usuario;
     } catch {
       client.emit('no_autorizado', { mensaje: 'Token inválido o ausente' });
       client.disconnect(true);
     }
   }
 
-  /** Difunde un punto GPS a todos los paneles (y a la sala de la ruta) */
+  /** Difunde un punto GPS a todos los paneles conectados. */
   broadcast(punto: Record<string, unknown>): void {
+    // Una sola emisión: todos los paneles ya reciben el evento y filtran por
+    // ruta en el cliente. Emitir también a la sala duplicaba cada punto.
     this.server.emit('punto', punto);
-    const rutaId = punto['ruta_id'] ?? punto['rutaId'];
-    if (rutaId) {
-      this.server.to(`ruta:${rutaId}`).emit('punto', punto);
-    }
   }
 
   /** Difunde una alerta a todos los paneles */

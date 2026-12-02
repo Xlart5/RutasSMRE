@@ -1,6 +1,8 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Roles } from '../auth/roles.decorator';
 import { AnaliticaService } from './analitica.service';
 
+@Roles('admin', 'monitor')
 @Controller('analitica')
 export class AnaliticaController {
   constructor(private readonly analitica: AnaliticaService) {}

@@ -18,18 +18,21 @@ export class RutasController {
   constructor(private readonly rutas: RutasService) {}
 
   /** Catálogo de recintos con coordenadas. */
+  @Roles('admin', 'monitor')
   @Get('recintos')
   recintos() {
     return this.rutas.listarRecintos();
   }
 
   /** Rutas planificadas o en curso. */
+  @Roles('admin', 'monitor')
   @Get('activas')
   activas() {
     return this.rutas.listarActivas();
   }
 
   /** Proyección a corto plazo sobre la ruta planificada. */
+  @Roles('admin', 'monitor')
   @Get(':id/prediccion')
   prediccion(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
@@ -44,6 +47,7 @@ export class RutasController {
   }
 
   /** Detalle de la ruta con paradas ordenadas y geometría. */
+  @Roles('admin', 'monitor')
   @Get(':id')
   async ruta(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     const ruta = await this.rutas.obtenerRuta(id);

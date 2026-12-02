@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -9,6 +10,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { Roles } from '../auth/roles.decorator';
 import { GpsService } from './gps.service';
 import { PuntoGpsDto } from './dto/punto-gps.dto';
 import { PuntoGpsBatchDto } from './dto/punto-gps-batch.dto';
@@ -29,7 +31,20 @@ export class GpsController {
     }
   }
 
+  /** Evita que una fecha inválida llegue a PostgreSQL y produzca un 500. */
+  private validarFechas(q: { desde?: string; hasta?: string }) {
+    for (const [campo, valor] of [
+      ['desde', q.desde],
+      ['hasta', q.hasta],
+    ] as const) {
+      if (valor && Number.isNaN(Date.parse(valor))) {
+        throw new BadRequestException(`${campo} no es una fecha válida`);
+      }
+    }
+  }
+
   /** Recibe un punto GPS individual (tiempo real) */
+  @Roles('chofer', 'admin', 'monitor')
   @Post('punto')
   async punto(@Body() dto: PuntoGpsDto, @Req() req: any) {
     this.validarChofer(req, dto.choferId);
@@ -37,6 +52,7 @@ export class GpsController {
   }
 
   /** Recibe un lote de puntos acumulados offline */
+  @Roles('chofer', 'admin', 'monitor')
   @Post('batch')
   async batch(@Body() dto: PuntoGpsBatchDto, @Req() req: any) {
     for (const punto of dto.puntos) {
@@ -46,20 +62,26 @@ export class GpsController {
   }
 
   /** Lista de rutas con actividad (selector de historial) */
+  @Roles('admin', 'monitor')
   @Get('rutas')
   async rutas(@Query('desde') desde?: string, @Query('hasta') hasta?: string) {
+    this.validarFechas({ desde, hasta });
     return this.gpsService.listarRutas(desde, hasta);
   }
 
   /** Lista de choferes con actividad (auditoría por conductor) */
+  @Roles('admin', 'monitor')
   @Get('choferes')
   async choferes(@Query('desde') desde?: string, @Query('hasta') hasta?: string) {
+    this.validarFechas({ desde, hasta });
     return this.gpsService.listarChoferes(desde, hasta);
   }
 
   /** Puntos de un recorrido ordenados cronológicamente */
+  @Roles('admin', 'monitor')
   @Get('historial')
   async historial(@Query() q: any) {
+    this.validarFechas(q);
     return this.gpsService.historial(q);
   }
 
@@ -67,6 +89,7 @@ export class GpsController {
    * Regresión lineal (MCO) del chofer: ETA a la distancia meta, minuto crítico
    * de batería (15 %) y tendencia de velocidad.
    */
+  @Roles('admin', 'monitor')
   @Get('regresion')
   async regresion(
     @Query('choferId', new ParseUUIDPipe()) choferId: string,
@@ -79,8 +102,10 @@ export class GpsController {
   }
 
   /** Exportación CSV del recorrido filtrado */
+  @Roles('admin', 'monitor')
   @Get('export.csv')
   async exportar(@Query() q: any, @Res() res: any) {
+    this.validarFechas(q);
     const csv = await this.gpsService.exportarCsv(q);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
