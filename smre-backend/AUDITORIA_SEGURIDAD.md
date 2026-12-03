@@ -118,14 +118,24 @@ Datos de prueba eliminados al terminar; `CDL-CBB-01` restaurado a `-17.3340774, 
 | Riesgo | Severidad | Mitigación actual | Cierre recomendado |
 |---|---|---|---|
 | Contraseñas de desarrollo en panel, Keycloak y Grafana | Alta | Acceso solo por HTTPS y roles | Rotar antes de operar con datos reales |
-| Secretos de desarrollo en `.env.prod` (`QR_SECRET`, `DEVICE_*`) | Alta | Volúmenes e identidades estables | Rotar y custodiar en gestor de secretos |
+| Secretos de desarrollo en `.env.prod` (`QR_SECRET`, `DEVICE_*`, BD) | Alta | `.env.prod` ignorado por Git | Rotar, custodiar en gestor de secretos y sacar de OneDrive |
+| Grafana público sin login (`grafana.smre.site`) | Alta | Viewer anónimo por requisito de embebido | Cloudflare Access, proxy autenticado o quitar la ruta pública |
+| Tokens de dispositivo válidos 30 días y sin revocación | Alta | Firma HS256 y huella del teléfono al emitir | TTL corto + endpoint de revocación + re-registro si se pierde el equipo |
 | Sin CI ni pruebas automatizadas | Alta | Smoke test manual | Pipeline con build, lint y smoke en cada push |
 | Backups no ensayados | Alta | Volumen Docker persistente | Backup+restore programado y probado |
-| Grafana anónimo (Viewer) | Media | Solo lectura y red interna | Evaluar SSO o restringir por IP |
-| Rate limit en memoria | Media | Instancia única | Redis o gateway si se escala |
+| Sin rate limit en ingestión GPS y alertas | Media | Lote máximo de 1000 puntos | Límite por dispositivo/IP en `/gps/*` y `/alertas` |
+| Rate limit solo en 4 endpoints y en memoria | Media | Instancia única | Redis o gateway si se escala |
+| Sin MFA en panel/Keycloak y sin bloqueo por intentos verificado | Media | Contraseñas y roles | MFA para `admin`/`monitor` y política de bloqueo |
+| CSP mínima y tokens en `localStorage` | Media | React escapa por defecto | CSP con `script-src` y evaluar cookies `HttpOnly` |
+| Subida valida el MIME declarado, no el contenido real | Media | Allowlist + `nosniff` + `inline` | Verificar magic bytes y antivirus |
 | Nest 10 con 6 moderadas | Media | `file-type` no alcanzable | Actualización mayor planificada |
+| Sin logs de seguridad centralizados ni alertas | Media | Logs de contenedor | Recolector + alertas de 401/403/429 |
+| CORS permite cualquier `*.smre.site` | Baja | Allowlist por dominio | Enumerar subdominios concretos |
+| `/health` público informa estado de la BD | Baja | Solo estado | Restringir o minimizar el detalle |
 | Predictivo sin datos recientes | Baja | Ventana de 60 min | Replay de demostración o ampliar ventana |
 | APK 3D no reinstalada | Baja | Código compilado | Reinstalar cuando el equipo esté conectado |
+| Datos de prueba de campo sin limpiar | Baja | Solo datos de demostración | Decidir si se conservan como evidencia o se purgan |
+| Túnel Cloudflare como único punto de entrada | Baja | URL fija y TLS | Ruta de contingencia documentada |
 
 ---
 
