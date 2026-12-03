@@ -52,6 +52,19 @@ export class GpsGateway implements OnGatewayConnection {
         throw new Error('rol insuficiente');
       }
       client.data.user = usuario;
+
+      // Un socket ya autenticado no debe sobrevivir al token: al expirar se
+      // cierra y el cliente reconecta con el token renovado.
+      const exp = Number(usuario?.exp);
+      if (Number.isFinite(exp) && exp > 0) {
+        const restante = exp * 1000 - Date.now();
+        if (restante <= 0) throw new Error('token expirado');
+        const timer = setTimeout(
+          () => client.disconnect(true),
+          Math.min(restante, 2_147_483_647),
+        );
+        client.once('disconnect', () => clearTimeout(timer));
+      }
     } catch (error) {
       const motivo =
         error instanceof Error ? error.message : 'token inválido';

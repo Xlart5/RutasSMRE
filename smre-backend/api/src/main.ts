@@ -21,6 +21,11 @@ async function bootstrap() {
 
   // Cabeceras de seguridad básicas (el panel y las apps no necesitan más).
   app.use((_req: any, res: any, next: () => void) => {
+    // Cloudflare termina TLS; el navegador solo debe volver por HTTPS.
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
