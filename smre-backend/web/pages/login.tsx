@@ -53,7 +53,7 @@ export default function Login() {
               <div className="h3-card" style={{ left: '14%', top: '30%', width: 132 }}>
                 <div className="h3-card__label">Puntos GPS</div>
                 <div className="h3-card__value">1 284</div>
-                <div className="h3-card__hint">cada 0,3 s</div>
+                <div className="h3-card__hint">cada 4 s en ruta</div>
               </div>
 
               <div className="h3-card" style={{ right: '5%', top: '24%', width: 148, animationDelay: '1.2s' }}>
@@ -123,7 +123,7 @@ export default function Login() {
             </p>
             <div className="hero3d__stats">
               <div className="hero3d__stat">
-                <b>0,3 s</b>
+                <b>4 s</b>
                 frecuencia GPS
               </div>
               <div className="hero3d__stat">
@@ -220,7 +220,7 @@ export default function Login() {
               </div>
 
               <div className="auth-features">
-                <span className="badge badge-blue">GPS 0,3 s</span>
+                <span className="badge badge-blue">GPS adaptativo</span>
                 <span className="badge badge-ok">Trazabilidad QR</span>
                 <span className="badge badge-gold">Regresión lineal</span>
                 <span className="badge badge-info">Grafana</span>

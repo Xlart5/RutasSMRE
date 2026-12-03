@@ -209,7 +209,7 @@ class TrackingService : Service() {
 
         evaluarAlertas(punto, ahora)
 
-        // Ahorro de batería: 3 s detenido, 500 ms en movimiento.
+        // Muestreo adaptativo: 30 s detenido, 4 s en movimiento.
         if (punto.velocidadKmh < 1.0) {
             if (inicioMovimiento == 0L) inicioMovimiento = ahora
             if (ahora - inicioMovimiento > 60_000 && !tracker.modoAhorro) {

@@ -8,5 +8,6 @@ import { AlertasService } from '../alertas/alertas.service';
 @Module({
   controllers: [GpsController, AlertasController],
   providers: [GpsService, GpsGateway, AlertasService],
+  exports: [GpsGateway],
 })
 export class GpsModule {}

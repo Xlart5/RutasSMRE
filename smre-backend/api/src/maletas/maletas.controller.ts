@@ -82,8 +82,8 @@ export class MaletasController {
 
   /** Valida la firma del QR y devuelve la maleta y el siguiente paso. */
   @Post('validar')
-  validar(@Body() dto: ValidarQrDto) {
-    return this.maletas.validar(dto);
+  validar(@Body() dto: ValidarQrDto, @Req() req: any) {
+    return this.maletas.validar(dto, req.user);
   }
 
   /**
@@ -134,6 +134,7 @@ export class MaletasController {
       dto,
       req.user?.preferred_username || 'sistema',
       foto,
+      req.user,
     );
   }
 

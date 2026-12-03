@@ -42,73 +42,149 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
+  /** Un punto suelto: se procesa como un lote de uno. */
   async insertar(p: PuntoGpsDto) {
-    const sql = `
-      INSERT INTO puntos_gps
-        (event_id, chofer_id, ruta_id, dispositivo_id, posicion,
-         latitud, longitud, velocidad_kmh, precision_metros,
-         bateria_pct, conectado, timestamp_evento)
-      VALUES
-        ($1, $2, $3, $4,
-         ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography,
-         $6, $5, $7, $8, $9, $10, $11)
-      ON CONFLICT (event_id) DO NOTHING
-      RETURNING id, event_id, chofer_id, ruta_id, latitud, longitud,
-                velocidad_kmh, timestamp_evento, fecha_creacion
-    `;
+    const r = await this.insertarLote([p]);
+    return r.resultados[0];
+  }
 
-    const values = [
-      p.eventId,
-      p.choferId,
-      p.rutaId ?? null,
-      p.dispositivoId ?? null,
-      p.longitud,
-      p.latitud,
-      p.velocidadKmh ?? 0,
-      p.precisionMetros ?? null,
-      p.bateriaPct ?? null,
-      p.conectado ?? true,
-      p.timestampEvento,
-    ];
+  /**
+   * Lote de puntos (lo normal: la app envía cada ~10 s). Escala a ~1 400
+   * celulares porque:
+   *  - inserta todo el lote en una sola sentencia (unnest);
+   *  - actualiza posiciones_actuales con el último punto de cada celular;
+   *  - evalúa las alertas solo con ese último punto;
+   *  - difunde a los paneles como máximo una posición cada 2 s por celular.
+   */
+  async insertarLote(puntos: PuntoGpsDto[]) {
+    if (!puntos.length) return { recibidos: 0, resultados: [] };
+    const col = <T>(f: (p: PuntoGpsDto) => T) => puntos.map(f);
+    const res = await this.db.pool.query(
+      `INSERT INTO puntos_gps
+         (event_id, chofer_id, ruta_id, dispositivo_id, posicion,
+          latitud, longitud, velocidad_kmh, precision_metros,
+          bateria_pct, conectado, timestamp_evento)
+       SELECT x.e, x.c, x.r, x.d, ST_SetSRID(ST_MakePoint(x.lon, x.lat), 4326)::geography,
+              x.lat, x.lon, x.v, x.pr, x.b, x.con, x.ts
+       FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::float8[], $6::float8[],
+                   $7::float8[], $8::float8[], $9::int[], $10::bool[], $11::timestamptz[])
+            AS x(e, c, r, d, lat, lon, v, pr, b, con, ts)
+       ON CONFLICT (event_id) DO NOTHING
+       RETURNING id, event_id, chofer_id, ruta_id, latitud, longitud,
+                 velocidad_kmh, timestamp_evento, fecha_creacion`,
+      [
+        col((p) => p.eventId),
+        col((p) => p.choferId),
+        col((p) => p.rutaId ?? null),
+        col((p) => p.dispositivoId ?? null),
+        col((p) => p.latitud),
+        col((p) => p.longitud),
+        col((p) => p.velocidadKmh ?? 0),
+        col((p) => p.precisionMetros ?? null),
+        col((p) => (p.bateriaPct == null ? null : Math.round(p.bateriaPct))),
+        col((p) => p.conectado ?? true),
+        col((p) => p.timestampEvento),
+      ],
+    );
+    const insertados = new Map<string, any>(res.rows.map((r) => [r.event_id, r] as [string, any]));
 
-    const res = await this.db.pool.query(sql, values);
-    const row = res.rows[0];
-
-    if (row) {
-      this.gateway.broadcast(row);
-
-      // Motor de alertas: evalúa todas las reglas sobre el punto recibido
-      try {
-        const creadas = await Promise.all([
-          this.alertas.evaluarParada(p),
-          this.alertas.evaluarVelocidad(p),
-          this.alertas.evaluarBateria(p),
-          this.alertas.evaluarPrecision(p),
-        ]);
-        for (const alerta of creadas) {
-          if (alerta) {
-            this.logger.warn(`Alerta ${alerta.tipo} para chofer ${p.choferId}`);
-            this.gateway.broadcastAlerta(alerta);
-          }
-        }
-      } catch (e) {
-        this.logger.error(`Error evaluando alertas: ${e}`);
+    // Último punto nuevo de cada celular.
+    const ultimos = new Map<string, PuntoGpsDto>();
+    for (const p of puntos) {
+      if (!insertados.has(p.eventId)) continue;
+      const previo = ultimos.get(p.choferId);
+      if (!previo || Date.parse(p.timestampEvento) > Date.parse(previo.timestampEvento)) {
+        ultimos.set(p.choferId, p);
+      }
+    }
+    if (ultimos.size) {
+      await this.actualizarPosiciones([...ultimos.values()]);
+      for (const p of ultimos.values()) {
+        this.difundir(insertados.get(p.eventId));
+        void this.evaluarAlertas(p);
       }
     }
 
     return {
-      aceptado: true,
-      duplicado: !row,
-      id: row?.id ?? null,
+      recibidos: puntos.length,
+      resultados: puntos.map((p) => {
+        const row = insertados.get(p.eventId);
+        return { aceptado: true, duplicado: !row, id: row?.id ?? null };
+      }),
     };
   }
 
-  async insertarLote(puntos: PuntoGpsDto[]) {
-    const resultados = [];
-    for (const p of puntos) {
-      resultados.push(await this.insertar(p));
+  /** Última posición por celular (para el mapa en vivo) y aviso por WebSocket. */
+  private async actualizarPosiciones(puntos: PuntoGpsDto[]) {
+    try {
+      const r = await this.db.pool.query(
+        `INSERT INTO posiciones_actuales
+           (chofer_id, notario_id, ruta_id, latitud, longitud, velocidad_kmh,
+            precision_m, bateria_pct, ts_evento, actualizado_en)
+         SELECT x.c, n.id, n.ruta_id, x.lat, x.lon, x.v, x.pr, x.b, x.ts, now()
+         FROM unnest($1::uuid[], $2::float8[], $3::float8[], $4::float8[], $5::float8[],
+                     $6::int[], $7::timestamptz[]) AS x(c, lat, lon, v, pr, b, ts)
+         LEFT JOIN notarios n ON n.chofer_id = x.c
+         ON CONFLICT (chofer_id) DO UPDATE SET
+           notario_id = EXCLUDED.notario_id, ruta_id = EXCLUDED.ruta_id,
+           latitud = EXCLUDED.latitud, longitud = EXCLUDED.longitud,
+           velocidad_kmh = EXCLUDED.velocidad_kmh, precision_m = EXCLUDED.precision_m,
+           bateria_pct = EXCLUDED.bateria_pct, ts_evento = EXCLUDED.ts_evento,
+           actualizado_en = now()
+         WHERE posiciones_actuales.ts_evento < EXCLUDED.ts_evento
+         RETURNING chofer_id, notario_id, ruta_id, latitud, longitud, velocidad_kmh,
+                   bateria_pct, ts_evento,
+                   (SELECT circunscripcion FROM notarios WHERE id = notario_id) AS circunscripcion`,
+        [
+          puntos.map((p) => p.choferId),
+          puntos.map((p) => p.latitud),
+          puntos.map((p) => p.longitud),
+          puntos.map((p) => p.velocidadKmh ?? 0),
+          puntos.map((p) => p.precisionMetros ?? null),
+          puntos.map((p) => (p.bateriaPct == null ? null : Math.round(p.bateriaPct))),
+          puntos.map((p) => p.timestampEvento),
+        ],
+      );
+      for (const fila of r.rows) this.gateway.emitirPosicion(fila);
+    } catch (e: any) {
+      this.logger.warn(`No se pudo actualizar posiciones_actuales: ${e?.message}`);
     }
-    return { recibidos: puntos.length, resultados };
+  }
+
+  /** Difusión del punto "crudo" (mapa histórico de líneas): máx. 1 cada 2 s por celular. */
+  private readonly ultimaDifusion = new Map<string, number>();
+
+  private difundir(row: any) {
+    if (!row) return;
+    const ahora = Date.now();
+    if (ahora - (this.ultimaDifusion.get(row.chofer_id) ?? 0) < 2_000) return;
+    this.ultimaDifusion.set(row.chofer_id, ahora);
+    this.gateway.broadcast(row);
+  }
+
+  /** Última evaluación de reglas por celular: basta una cada 30 s. */
+  private readonly ultimaEvaluacion = new Map<string, number>();
+
+  private async evaluarAlertas(p: PuntoGpsDto) {
+    const ahora = Date.now();
+    if (ahora - (this.ultimaEvaluacion.get(p.choferId) ?? 0) < 30_000) return;
+    this.ultimaEvaluacion.set(p.choferId, ahora);
+    try {
+      const creadas = await Promise.all([
+        this.alertas.evaluarParada(p),
+        this.alertas.evaluarVelocidad(p),
+        this.alertas.evaluarBateria(p),
+        this.alertas.evaluarPrecision(p),
+      ]);
+      for (const alerta of creadas) {
+        if (alerta) {
+          this.logger.warn(`Alerta ${alerta.tipo} para chofer ${p.choferId}`);
+          this.gateway.broadcastAlerta(alerta);
+        }
+      }
+    } catch (e) {
+      this.logger.error(`Error evaluando alertas: ${e}`);
+    }
   }
 
   // ==========================================================

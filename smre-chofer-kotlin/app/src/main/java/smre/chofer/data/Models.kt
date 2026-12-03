@@ -186,3 +186,33 @@ data class MiRecinto(
     /** Números de mesa (= maletas) asignados a este notario. */
     val misMesas: List<Int> = emptyList(),
 )
+
+/** Día del despliegue: el vehículo, la ruta y las maletas del notario. */
+data class MaletaViaje(val mesa: Int, val codigo: String?, val estado: String?)
+
+data class ParadaViaje(
+    val orden: Int,
+    val recinto: String,
+    val municipio: String?,
+    val esMia: Boolean,
+    val etaMinutos: Int?,
+    val notarios: Int?,
+)
+
+data class MiViaje(
+    val notario: String,
+    val recinto: String?,
+    val placa: String?,
+    val vehiculo: String?,
+    val color: String?,
+    val chofer: String?,
+    val telefonoChofer: String?,
+    val cdl: String?,
+    val salidaProgramada: String?,
+    val rutaEstado: String?,
+    val paradas: List<ParadaViaje>,
+    val maletas: List<MaletaViaje>,
+    val puedeIniciar: Boolean,
+    val motivo: String?,
+    val iniciado: Boolean,
+)

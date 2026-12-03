@@ -21,6 +21,8 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
   const contenedor = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
   const capaRef = useRef<L.LayerGroup | null>(null);
+  // Un solo lienzo reutilizado: uno nuevo por redibujo se apila y roba los clics.
+  const rendererRef = useRef<L.Canvas | null>(null);
   const seleccionRef = useRef(onSeleccionar);
   seleccionRef.current = onSeleccionar;
 
@@ -41,6 +43,7 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
     }).addTo(mapa);
     L.control.zoom({ position: 'bottomright' }).addTo(mapa);
     capaRef.current = L.layerGroup().addTo(mapa);
+    rendererRef.current = L.canvas({ padding: 0.5 });
     const ro = new ResizeObserver(() => mapa.invalidateSize());
     ro.observe(contenedor.current);
     return () => {
@@ -55,7 +58,7 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
     const capa = capaRef.current;
     if (!mapa || !capa) return;
     capa.clearLayers();
-    const renderer = L.canvas({ padding: 0.5 });
+    const renderer = rendererRef.current!;
     const destinos = new Set<string>();
     for (const l of lineas) {
       const activo = l.id === seleccionado;

@@ -86,6 +86,26 @@ export class GpsGateway implements OnGatewayConnection {
     this.server.emit('punto', punto);
   }
 
+  /**
+   * Última posición de un notario para el mapa del despliegue. Va a la sala
+   * general y a la de su circunscripción (un panel puede seguir solo una).
+   */
+  emitirPosicion(p: Record<string, any>): void {
+    const destino = this.server.to('despliegue');
+    (p.circunscripcion != null ? destino.to(`circ:${p.circunscripcion}`) : destino).emit('posicion', p);
+  }
+
+  /** El panel del despliegue elige: todo el departamento o una circunscripción. */
+  @SubscribeMessage('suscribir_despliegue')
+  handleDespliegue(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { circunscripcion?: number },
+  ): void {
+    for (const sala of client.rooms) if (sala === 'despliegue' || sala.startsWith('circ:')) client.leave(sala);
+    const n = Number(data?.circunscripcion);
+    client.join(Number.isInteger(n) && n > 0 ? `circ:${n}` : 'despliegue');
+  }
+
   /** Difunde una alerta a todos los paneles */
   broadcastAlerta(alerta: Record<string, unknown>): void {
     this.server.emit('alerta', alerta);

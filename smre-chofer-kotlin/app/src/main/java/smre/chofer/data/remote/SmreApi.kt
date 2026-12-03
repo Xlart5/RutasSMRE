@@ -190,6 +190,17 @@ class SmreApi(private val store: RegistroStore) {
 
     suspend fun miRecinto(): Respuesta = get("/recintos/mi-recinto")
 
+    // ------------------------------------------------------ día del despliegue
+
+    suspend fun miViaje(): Respuesta = get("/despliegue/mi-viaje")
+
+    /** Inicia el recorrido: el servidor exige estar en el CDL con todas las maletas escaneadas. */
+    suspend fun iniciarViaje(lat: Double, lon: Double): Respuesta =
+        postJson("/despliegue/iniciar", JSONObject().apply {
+            put("lat", lat)
+            put("lon", lon)
+        })
+
     /** Envía la verificación del recinto (multipart, hasta 5 fotos JPG). */
     suspend fun verificarRecinto(
         recintoId: Long,

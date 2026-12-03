@@ -24,6 +24,9 @@ import smre.chofer.data.AlertaLocal
 import smre.chofer.data.Catalogos
 import smre.chofer.data.CondicionRecinto
 import smre.chofer.data.MiRecinto
+import smre.chofer.data.MiViaje
+import smre.chofer.data.MaletaViaje
+import smre.chofer.data.ParadaViaje
 import smre.chofer.data.RecintoAsignado
 import smre.chofer.data.Lugar
 import smre.chofer.data.Punto
@@ -57,6 +60,14 @@ data class VerificacionUiState(
     val datos: MiRecinto? = null,
     val error: String? = null,
     val resultado: String? = null,
+)
+
+data class ViajeUiState(
+    val cargando: Boolean = false,
+    val trabajando: Boolean = false,
+    val datos: MiViaje? = null,
+    val error: String? = null,
+    val aviso: String? = null,
 )
 
 data class MaletaUiState(
@@ -101,6 +112,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val registroUi = MutableStateFlow(RegistroUiState())
     val maletaUi = MutableStateFlow(MaletaUiState())
     val verificacionUi = MutableStateFlow(VerificacionUiState())
+    val viajeUi = MutableStateFlow(ViajeUiState())
     val rutaRecinto = MutableStateFlow<RutaRecinto?>(null)
     val rutaZona = MutableStateFlow<RutaZona?>(null)
     /** Recinto detectado automáticamente dentro de la geocerca de 300 m. */
@@ -497,6 +509,129 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    // ------------------------------------------------------ día del despliegue
+
+    fun cargarMiViaje() {
+        viewModelScope.launch {
+            viajeUi.value = viajeUi.value.copy(cargando = true, error = null)
+            val r = conToken { api.miViaje() }
+            val j = r.json()
+            viajeUi.value = if (r.ok && j != null) {
+                viajeUi.value.copy(cargando = false, datos = leerMiViaje(j))
+            } else {
+                viajeUi.value.copy(cargando = false, error = r.mensaje())
+            }
+        }
+    }
+
+    /**
+     * Escaneo en el CDL: el notario recibe SUS maletas (registrada → en
+     * custodia). El servidor rechaza una maleta de otro notario.
+     */
+    fun escanearMiMaleta(payload: String) {
+        val limpio = payload.trim()
+        if (limpio.isEmpty() || viajeUi.value.trabajando) return
+        viewModelScope.launch {
+            viajeUi.value = viajeUi.value.copy(trabajando = true, error = null, aviso = null)
+            val pos = posicionFresca()
+            if (pos == null) {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, error = "Active el GPS: el escaneo exige estar en el CDL.")
+                return@launch
+            }
+            val v = conToken { api.validarQr(limpio, pos.first, pos.second) }
+            val j = v.json()
+            if (!v.ok || j == null) {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, error = v.mensaje())
+                return@launch
+            }
+            val codigo = j.optString("codigo")
+            val mensaje = j.optString("mensaje")
+            when {
+                j.optBoolean("esAjena") -> viajeUi.value = viajeUi.value.copy(trabajando = false, error = mensaje)
+                !j.optBoolean("existe") ->
+                    viajeUi.value = viajeUi.value.copy(trabajando = false, error = "La maleta $codigo aún no fue registrada en el CDL. Pida al operador que la registre.")
+                j.optString("siguienteEvento") != "salida_cdl" ->
+                    viajeUi.value = viajeUi.value.copy(trabajando = false, aviso = "La maleta $codigo ya está escaneada (${j.optString("estadoEtiqueta")}).")
+                !j.optBoolean("puedeAvanzar") -> viajeUi.value = viajeUi.value.copy(trabajando = false, error = mensaje)
+                else -> {
+                    val r = conToken {
+                        api.registrarEventoMaleta(codigo, "salida_cdl", pos.first, pos.second, null, null, null)
+                    }
+                    viajeUi.value = if (r.ok) {
+                        viajeUi.value.copy(trabajando = false, aviso = "Maleta $codigo recibida.")
+                    } else {
+                        viajeUi.value.copy(trabajando = false, error = r.mensaje())
+                    }
+                }
+            }
+            cargarMiViaje()
+        }
+    }
+
+    /** Inicia el recorrido en el servidor y, si lo acepta, enciende el GPS. */
+    fun iniciarViaje() {
+        if (viajeUi.value.trabajando) return
+        viewModelScope.launch {
+            viajeUi.value = viajeUi.value.copy(trabajando = true, error = null, aviso = null)
+            val pos = posicionFresca()
+            if (pos == null) {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, error = "Active el GPS para iniciar el recorrido.")
+                return@launch
+            }
+            val r = conToken { api.iniciarViaje(pos.first, pos.second) }
+            val j = r.json()
+            if (r.ok && j != null) {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, datos = leerMiViaje(j), aviso = "Recorrido iniciado. Buen viaje.")
+                iniciarRastreo()
+            } else {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, error = r.mensaje())
+            }
+        }
+    }
+
+    private suspend fun posicionFresca(): Pair<Double, Double>? =
+        withTimeoutOrNull(8_000) { LocationUtils.actual(ctx) }?.let { it.latitude to it.longitude }
+            ?: ubicacionActual()
+
+    private fun leerMiViaje(j: JSONObject): MiViaje {
+        val n = j.optJSONObject("notario")
+        val ruta = j.optJSONObject("ruta")
+        val v = ruta?.optJSONObject("vehiculo")
+        val texto = { o: JSONObject?, k: String -> o?.optString(k)?.takeIf { it.isNotBlank() && it != "null" } }
+        val paradas = ruta?.optJSONArray("paradas")
+        val maletas = j.optJSONArray("maletas")
+        return MiViaje(
+            notario = texto(n, "nombre").orEmpty(),
+            recinto = texto(n, "recinto"),
+            placa = texto(v, "placa"),
+            vehiculo = texto(v, "descripcion"),
+            color = texto(v, "color"),
+            chofer = texto(v, "chofer"),
+            telefonoChofer = texto(v, "telefono"),
+            cdl = texto(ruta?.optJSONObject("cdl"), "nombre"),
+            salidaProgramada = texto(ruta, "salidaProgramada"),
+            rutaEstado = texto(ruta, "estado"),
+            paradas = (0 until (paradas?.length() ?: 0)).map { i ->
+                val p = paradas!!.getJSONObject(i)
+                ParadaViaje(
+                    orden = p.optInt("orden"),
+                    recinto = p.optString("recinto"),
+                    municipio = texto(p, "municipio"),
+                    esMia = p.optBoolean("esMiParada"),
+                    etaMinutos = if (p.isNull("etaMinutos")) null else p.optInt("etaMinutos"),
+                    notarios = if (p.isNull("notarios")) null else p.optInt("notarios"),
+                )
+            },
+            maletas = (0 until (maletas?.length() ?: 0)).map { i ->
+                val m = maletas!!.getJSONObject(i)
+                MaletaViaje(m.optInt("mesa"), texto(m, "codigo"), texto(m, "estado"))
+            },
+            puedeIniciar = j.optBoolean("puedeIniciar"),
+            motivo = texto(j, "motivo"),
+            iniciado = texto(n, "viajeIniciadoEn") != null,
+        )
     }
 
     /** Ejecuta la llamada y, ante un 401, renueva el token y reintenta una vez. */

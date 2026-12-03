@@ -838,7 +838,30 @@ export class MaletasService {
    * Valida el QR y devuelve el siguiente paso. Si la maleta aún no existe,
    * informa que corresponde registrarla en el CDL (no lanza 404).
    */
-  async validar(dto: ValidarQrDto): Promise<any> {
+  /**
+   * Fase 6: desde la app, un notario solo opera SUS maletas (las de sus
+   * mesas). Devuelve el motivo si la maleta es de otro notario; null si puede.
+   * Los usuarios del panel y los teléfonos sin notario no se restringen.
+   */
+  private async ajenaParaNotario(maletaId: string, usuario?: any): Promise<string | null> {
+    if (usuario?.tipo !== 'dispositivo' || !usuario?.sub) return null;
+    const r = await this.db.pool.query(
+      `SELECT yo.id AS yo, m.notario_id AS duenio, m.numero AS mesa, rc.nombre AS recinto,
+              d.nombres || ' ' || d.apellidos AS duenio_nombre
+       FROM notarios yo
+       LEFT JOIN mesas m ON m.maleta_id = $2
+       LEFT JOIN recintos rc ON rc.id = m.recinto_id
+       LEFT JOIN notarios d ON d.id = m.notario_id
+       WHERE yo.chofer_id = $1 AND yo.estado <> 'baja'`,
+      [usuario.sub, maletaId],
+    );
+    const f = r.rows[0];
+    if (!f || !f.duenio || f.duenio === f.yo) return null;
+    return `Esta maleta no es suya: es la mesa ${f.mesa} de ${f.recinto}, asignada a ${f.duenio_nombre}. ` +
+      'Escanee solo las maletas de sus mesas.';
+  }
+
+  async validar(dto: ValidarQrDto, usuario?: any): Promise<any> {
     const codigo = this.codigoDesdePayload(dto.payload);
     if (!codigo) {
       throw new BadRequestException(
@@ -913,6 +936,7 @@ export class MaletasService {
       mensaje = `Dentro de la geocerca (${geo.distanciaMetros} m). Corresponde: ${TRANSICIONES[siguiente].etiqueta}.`;
     }
 
+    const ajena = await this.ajenaParaNotario(maleta.id, usuario);
     return {
       valido: true,
       existe: true,
@@ -925,8 +949,9 @@ export class MaletasService {
       lugarRequerido,
       lugar,
       ...geo,
-      puedeAvanzar,
-      mensaje,
+      puedeAvanzar: puedeAvanzar && !ajena,
+      esAjena: !!ajena,
+      mensaje: ajena ?? mensaje,
     };
   }
 
@@ -935,8 +960,11 @@ export class MaletasService {
     dto: EventoMaletaDto,
     actor: string,
     file?: Express.Multer.File,
+    usuario?: any,
   ): Promise<any> {
     const actual = await this.detalle(codigo);
+    const ajena = await this.ajenaParaNotario(actual.id, usuario);
+    if (ajena) throw new ForbiddenException(ajena);
 
     if (dto.tipo === 'registro') {
       throw new BadRequestException(

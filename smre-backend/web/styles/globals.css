@@ -4452,3 +4452,9 @@ main.app-main:has(.pred-wrap) {
   .grafana-embed__rango { order:3; width:100%; margin:0; overflow-x:auto; }
 }
 
+/* Despliegue en vivo: el mapa y la lista de alertas se apilan en pantallas angostas. */
+@media (max-width: 980px) {
+  .despliegue-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

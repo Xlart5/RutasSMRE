@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Battery5Bar
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
@@ -96,6 +97,7 @@ fun HomeScreen(
     onIrAMaletas: () -> Unit,
     onIrAAlertas: () -> Unit,
     onVerificarRecinto: () -> Unit,
+    onMiViaje: () -> Unit,
 ) {
     val reg by vm.registro.collectAsState()
     val estado by vm.tracking.collectAsState()
@@ -366,6 +368,14 @@ fun HomeScreen(
                     onClick = onIrAMaletas,
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            FilaAccion(
+                icono = Icons.Filled.DirectionsBus,
+                titulo = "Mi viaje del día",
+                detalle = "Vehículo, ruta y escaneo de sus maletas",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onMiViaje,
+            )
             Spacer(Modifier.height(10.dp))
             FilaAccion(
                 icono = Icons.Filled.FactCheck,

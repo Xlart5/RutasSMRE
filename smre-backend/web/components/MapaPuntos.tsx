@@ -23,6 +23,8 @@ export default function MapaPuntos({ puntos, onSeleccionar, seleccionado, alto =
   const contenedor = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
   const capaRef = useRef<L.LayerGroup | null>(null);
+  // Un solo lienzo reutilizado: uno nuevo por redibujo se apila y roba los clics.
+  const rendererRef = useRef<L.Canvas | null>(null);
   const seleccionRef = useRef(onSeleccionar);
   seleccionRef.current = onSeleccionar;
 
@@ -44,6 +46,7 @@ export default function MapaPuntos({ puntos, onSeleccionar, seleccionado, alto =
     }).addTo(mapa);
     L.control.zoom({ position: 'bottomright' }).addTo(mapa);
     capaRef.current = L.layerGroup().addTo(mapa);
+    rendererRef.current = L.canvas({ padding: 0.5 });
 
     const ro = new ResizeObserver(() => mapa.invalidateSize());
     ro.observe(contenedor.current);
@@ -59,7 +62,7 @@ export default function MapaPuntos({ puntos, onSeleccionar, seleccionado, alto =
     const capa = capaRef.current;
     if (!mapa || !capa) return;
     capa.clearLayers();
-    const renderer = L.canvas({ padding: 0.5 });
+    const renderer = rendererRef.current!;
     for (const p of puntos) {
       const activo = p.id === seleccionado;
       L.circleMarker([p.lat, p.lon], {

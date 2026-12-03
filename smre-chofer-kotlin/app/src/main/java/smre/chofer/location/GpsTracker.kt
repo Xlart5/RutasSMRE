@@ -26,11 +26,14 @@ data class LocationSample(
 )
 
 /**
- * GPS de máxima precisión con Fused Location Provider.
+ * GPS con Fused Location Provider, muestreo adaptativo (fase 6).
  *
- * - Movimiento: actualizaciones cada 500 ms con PRIORITY_HIGH_ACCURACY.
- * - Detenido: cada 3 s (ahorro de batería), sin perder el hilo del recorrido.
- * - Sin desplazamiento mínimo: se conserva cada ajuste del receptor.
+ * El día de la elección hay ~1 400 notarios rastreados a la vez: un punto
+ * cada 0,5 s por celular serían ~2 800 puntos/s para el servidor y agotaría
+ * baterías. Por eso:
+ * - En movimiento: un punto cada 4 s (≈45 m a 40 km/h, suficiente para el mapa).
+ * - Detenido (más de 1 min): un punto cada 30 s, como señal de vida.
+ * - Los puntos se envían por lotes cada ~10 s (TrackingService).
  */
 class GpsTracker(private val context: Context) {
 
@@ -92,7 +95,7 @@ class GpsTracker(private val context: Context) {
         }
     }
 
-    /** Cambia dinámicamente entre 500 ms (en movimiento) y 3 s (detenido). */
+    /** Cambia dinámicamente entre 4 s (en movimiento) y 30 s (detenido). */
     fun cambiarModo(ahorro: Boolean) {
         val cb = callback ?: return
         if (!activo || modoAhorro == ahorro) return
@@ -135,7 +138,7 @@ class GpsTracker(private val context: Context) {
             .build()
 
     companion object {
-        const val INTERVALO_MOVIMIENTO_MS = 500L
-        const val INTERVALO_REPOSO_MS = 3_000L
+        const val INTERVALO_MOVIMIENTO_MS = 4_000L
+        const val INTERVALO_REPOSO_MS = 30_000L
     }
 }
