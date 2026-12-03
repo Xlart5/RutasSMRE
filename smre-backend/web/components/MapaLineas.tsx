@@ -59,7 +59,7 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
     const destinos = new Set<string>();
     for (const l of lineas) {
       const activo = l.id === seleccionado;
-      L.polyline([l.desde, l.hasta], {
+      L.polyline([l.desde, ...(l.via ?? []), l.hasta], {
         renderer,
         color: l.color,
         weight: activo ? 4 : 1.5,
@@ -71,6 +71,11 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
       L.circleMarker(l.desde, { renderer, radius: activo ? 6 : 3, weight: 0, fillColor: l.color, fillOpacity: 0.9 })
         .on('click', () => seleccionRef.current?.(l.id))
         .addTo(capa);
+      for (const p of l.via ?? []) {
+        L.circleMarker(p, { renderer, radius: activo ? 6 : 3.5, weight: 1, color: '#ffffff', fillColor: l.color, fillOpacity: 1 })
+          .on('click', () => seleccionRef.current?.(l.id))
+          .addTo(capa);
+      }
       const k = `${l.hasta[0]},${l.hasta[1]}`;
       if (!destinos.has(k)) {
         destinos.add(k);
@@ -79,9 +84,9 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
     }
     const elegida = lineas.find((l) => l.id === seleccionado);
     if (elegida) {
-      mapa.fitBounds(L.latLngBounds([elegida.desde, elegida.hasta]), { padding: [60, 60], maxZoom: 14 });
+      mapa.fitBounds(L.latLngBounds([elegida.desde, ...(elegida.via ?? []), elegida.hasta]), { padding: [60, 60], maxZoom: 14 });
     } else if (lineas.length) {
-      mapa.fitBounds(L.latLngBounds(lineas.flatMap((l) => [l.desde, l.hasta])), { padding: [30, 30], maxZoom: 13 });
+      mapa.fitBounds(L.latLngBounds(lineas.flatMap((l) => [l.desde, ...(l.via ?? []), l.hasta])), { padding: [30, 30], maxZoom: 13 });
     }
   }, [lineas, seleccionado]);
 

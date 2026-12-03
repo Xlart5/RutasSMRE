@@ -934,7 +934,8 @@ export class RutasService {
    * Geometría por calles con OSRM. Si `OSRM_URL` no está configurado o el
    * servicio falla, se usa la línea directa entre paradas.
    */
-  private async rutaOsrm(
+  /** Pública: también la usa el ruteo masivo (fase 5) al confirmar. */
+  async rutaOsrm(
     puntos: Punto[],
   ): Promise<{ puntos: Punto[]; distanciaKm: number; duracionMin: number } | null> {
     const base = (process.env.OSRM_URL || '').trim().replace(/\/+$/, '');

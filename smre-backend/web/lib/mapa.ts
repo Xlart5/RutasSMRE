@@ -30,7 +30,14 @@ export type LineaMapa = {
   color: string;
   titulo: string;
   detalle?: string;
+  /** Puntos intermedios (paradas de un recorrido). */
+  via?: [number, number][];
 };
+
+/** Color distinto para cada recorrido (ángulo dorado sobre el círculo de tonos). */
+export function colorRuta(i: number): string {
+  return `hsl(${Math.round((i * 137.508) % 360)}, 70%, 45%)`;
+}
 
 /** Color de una línea domicilio → recinto según la distancia. */
 export function colorDistancia(km: number): string {

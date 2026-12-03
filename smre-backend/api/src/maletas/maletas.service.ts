@@ -262,7 +262,9 @@ export class MaletasService {
          UPDATE mesas SET maleta_id = $1 FROM libre WHERE mesas.id = libre.id
          RETURNING mesas.id, mesas.notario_id
        )
-       UPDATE maletas SET mesa_id = m.id, notario_id = COALESCE(m.notario_id, maletas.notario_id)
+       UPDATE maletas SET mesa_id = m.id, notario_id = COALESCE(m.notario_id, maletas.notario_id),
+         -- Si las rutas ya están confirmadas, la maleta va en el vehículo de su notario.
+         ruta_id = COALESCE((SELECT n.ruta_id FROM notarios n WHERE n.id = m.notario_id), maletas.ruta_id)
        FROM m WHERE maletas.id = $1 AND maletas.mesa_id IS NULL`,
       [maletaId, recintoId],
     );
