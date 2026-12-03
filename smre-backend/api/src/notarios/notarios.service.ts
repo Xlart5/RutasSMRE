@@ -348,7 +348,7 @@ export class NotariosService implements OnModuleInit {
         continue;
       }
       if (obj.recintoId && !recintosValidos.has(Number(obj.recintoId))) {
-        errores.push({ fila, ci, mensaje: `El recinto ${obj.recintoId} no existe` });
+        errores.push({ fila, ci, mensaje: `El recinto ${obj.recintoId} no existe o fue depurado` });
         continue;
       }
 
@@ -526,10 +526,13 @@ export class NotariosService implements OnModuleInit {
 
   private async validarRecinto(id: number) {
     const r = await this.db.pool.query(
-      `SELECT 1 FROM recintos WHERE id = $1 AND tipo = 'recinto'`,
+      `SELECT estado_verificacion FROM recintos WHERE id = $1 AND tipo = 'recinto'`,
       [id],
     );
     if (!r.rowCount) throw new BadRequestException(`El recinto ${id} no existe`);
+    if (r.rows[0].estado_verificacion === 'depurado') {
+      throw new BadRequestException(`El recinto ${id} fue depurado: elija otro`);
+    }
   }
 
   private async idsRecintos(filas: Record<string, unknown>[]): Promise<Set<number>> {
@@ -540,7 +543,8 @@ export class NotariosService implements OnModuleInit {
     ];
     if (!ids.length) return new Set();
     const r = await this.db.pool.query(
-      `SELECT id FROM recintos WHERE id = ANY($1::bigint[]) AND tipo = 'recinto'`,
+      `SELECT id FROM recintos WHERE id = ANY($1::bigint[]) AND tipo = 'recinto'
+         AND estado_verificacion <> 'depurado'`,
       [ids],
     );
     return new Set(r.rows.map((x) => Number(x.id)));

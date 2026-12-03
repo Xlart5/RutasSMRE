@@ -1,21 +1,25 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
-import { COLOR_ESTADO, type PuntoNotario } from '../lib/notarios';
+import type { PuntoMapa } from '../lib/mapa';
 
 const escapar = (t: string) =>
   t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 type Props = {
-  puntos: PuntoNotario[];
+  puntos: PuntoMapa[];
   onSeleccionar?: (id: string) => void;
+  /** Punto resaltado (se centra el mapa en él). */
+  seleccionado?: string | null;
+  alto?: number;
+  etiqueta: string;
 };
 
 /**
- * Domicilios de los notarios. Con ~1 400 puntos se dibujan como círculos en
- * canvas (no como marcadores DOM), lo que mantiene el mapa fluido.
+ * Mapa de muchos puntos (notarios, recintos). Se dibujan como círculos en
+ * canvas, no como marcadores DOM, para que ~1 400 puntos sigan fluidos.
  */
-export default function NotariosMap({ puntos, onSeleccionar }: Props) {
+export default function MapaPuntos({ puntos, onSeleccionar, seleccionado, alto = 420, etiqueta }: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
   const capaRef = useRef<L.LayerGroup | null>(null);
@@ -57,34 +61,37 @@ export default function NotariosMap({ puntos, onSeleccionar }: Props) {
     capa.clearLayers();
     const renderer = L.canvas({ padding: 0.5 });
     for (const p of puntos) {
+      const activo = p.id === seleccionado;
       L.circleMarker([p.lat, p.lon], {
         renderer,
-        radius: 6,
-        weight: 1.5,
-        color: '#ffffff',
-        fillColor: COLOR_ESTADO[p.estado] ?? '#64748b',
+        radius: activo ? 10 : 6,
+        weight: activo ? 3 : 1.5,
+        color: activo ? '#0a1a33' : '#ffffff',
+        fillColor: p.color,
         fillOpacity: 0.9,
       })
         .bindTooltip(
-          `<strong>${escapar(p.nombre)}</strong><br/>CI ${escapar(p.ci)}` +
-            (p.municipio ? `<br/>${escapar(p.municipio)}` : ''),
+          `<strong>${escapar(p.titulo)}</strong>` + (p.detalle ? `<br/>${escapar(p.detalle)}` : ''),
         )
         .on('click', () => seleccionRef.current?.(p.id))
         .addTo(capa);
     }
-    if (puntos.length) {
+    const elegido = puntos.find((p) => p.id === seleccionado);
+    if (elegido) {
+      mapa.setView([elegido.lat, elegido.lon], Math.max(mapa.getZoom(), 15));
+    } else if (puntos.length) {
       mapa.fitBounds(
         L.latLngBounds(puntos.map((p) => [p.lat, p.lon] as [number, number])),
         { padding: [30, 30], maxZoom: 13 },
       );
     }
-  }, [puntos]);
+  }, [puntos, seleccionado]);
 
   return (
     <div
       ref={contenedor}
-      style={{ height: 420, borderRadius: 12, overflow: 'hidden' }}
-      aria-label="Mapa de domicilios de notarios"
+      style={{ height: alto, borderRadius: 12, overflow: 'hidden' }}
+      aria-label={etiqueta}
       role="region"
     />
   );

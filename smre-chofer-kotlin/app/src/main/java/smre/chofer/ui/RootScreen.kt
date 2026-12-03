@@ -61,6 +61,7 @@ import smre.chofer.ui.components.BotonPrincipal
 import smre.chofer.ui.components.BotonSecundario
 import smre.chofer.ui.home.HomeScreen
 import smre.chofer.ui.maletas.EscanerQr
+import smre.chofer.ui.recinto.VerificarRecintoScreen
 import smre.chofer.ui.maletas.MaletasScreen
 import smre.chofer.ui.onboarding.OnboardingScreen
 import smre.chofer.ui.perfil.PerfilScreen
@@ -104,6 +105,7 @@ fun RootScreen(vm: AppViewModel) {
     val contexto = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.INICIO.name) }
     var mostrarEscaner by remember { mutableStateOf(false) }
+    var mostrarVerificacion by remember { mutableStateOf(false) }
     val recintoCercano by vm.recintoCercano.collectAsState()
 
     val permisoCamara = rememberLauncherForActivityResult(
@@ -165,6 +167,7 @@ fun RootScreen(vm: AppViewModel) {
                             onIrARecorrido = { tab = Tab.RECORRIDO.name },
                             onIrAMaletas = { tab = Tab.MALETAS.name },
                             onIrAAlertas = { tab = Tab.ALERTAS.name },
+                            onVerificarRecinto = { mostrarVerificacion = true },
                         )
                         Tab.RECORRIDO -> TrackScreen(vm)
                         Tab.MALETAS -> MaletasScreen(vm)
@@ -233,6 +236,10 @@ fun RootScreen(vm: AppViewModel) {
                         }
                     },
                 )
+            }
+
+            if (mostrarVerificacion) {
+                VerificarRecintoScreen(vm = vm, onCerrar = { mostrarVerificacion = false })
             }
 
             if (mostrarEscaner) {

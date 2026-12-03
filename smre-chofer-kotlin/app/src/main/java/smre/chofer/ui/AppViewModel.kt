@@ -22,6 +22,9 @@ import org.json.JSONObject
 import smre.chofer.BuildConfig
 import smre.chofer.data.AlertaLocal
 import smre.chofer.data.Catalogos
+import smre.chofer.data.CondicionRecinto
+import smre.chofer.data.MiRecinto
+import smre.chofer.data.RecintoAsignado
 import smre.chofer.data.Lugar
 import smre.chofer.data.Punto
 import smre.chofer.data.Registro
@@ -46,6 +49,14 @@ private const val RADIO_GEOCERCA_M = 300.0
 data class RegistroUiState(
     val guardando: Boolean = false,
     val error: String? = null,
+)
+
+data class VerificacionUiState(
+    val cargando: Boolean = false,
+    val enviando: Boolean = false,
+    val datos: MiRecinto? = null,
+    val error: String? = null,
+    val resultado: String? = null,
 )
 
 data class MaletaUiState(
@@ -89,6 +100,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val puntos = MutableStateFlow<List<Punto>>(emptyList())
     val registroUi = MutableStateFlow(RegistroUiState())
     val maletaUi = MutableStateFlow(MaletaUiState())
+    val verificacionUi = MutableStateFlow(VerificacionUiState())
     val rutaRecinto = MutableStateFlow<RutaRecinto?>(null)
     val rutaZona = MutableStateFlow<RutaZona?>(null)
     /** Recinto detectado automáticamente dentro de la geocerca de 300 m. */
@@ -426,6 +438,101 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * hay, el más cercano de la circunscripción. Trae la traza por carretera
      * desde OSRM y guarda una línea recta como respaldo sin internet.
      */
+    // ------------------------------------------------- verificación de recinto
+
+    fun cargarMiRecinto() {
+        viewModelScope.launch {
+            verificacionUi.value = verificacionUi.value.copy(cargando = true, error = null)
+            val r = conToken { api.miRecinto() }
+            val j = r.json()
+            verificacionUi.value = if (r.ok && j != null) {
+                verificacionUi.value.copy(cargando = false, datos = leerMiRecinto(j))
+            } else {
+                verificacionUi.value.copy(cargando = false, error = r.mensaje())
+            }
+        }
+    }
+
+    fun enviarVerificacion(
+        checklist: Map<String, Boolean>,
+        cumple: Boolean,
+        observaciones: String,
+        fotos: List<File>,
+    ) {
+        val recinto = verificacionUi.value.datos?.recinto ?: return
+        if (verificacionUi.value.enviando) return
+        viewModelScope.launch {
+            verificacionUi.value = verificacionUi.value.copy(enviando = true, error = null, resultado = null)
+            // Posición fresca: la del rastreo puede ser de otro lugar.
+            val pos = withTimeoutOrNull(8_000) { LocationUtils.actual(ctx) }
+                ?.let { it.latitude to it.longitude }
+                ?: ubicacionActual()
+            if (pos == null) {
+                verificacionUi.value = verificacionUi.value.copy(
+                    enviando = false,
+                    error = "No se pudo leer el GPS. Active la ubicación e intente de nuevo.",
+                )
+                return@launch
+            }
+            val json = JSONObject().apply { checklist.forEach { (k, v) -> put(k, v) } }.toString()
+            val r = conToken {
+                api.verificarRecinto(recinto.id, json, cumple, observaciones, pos.first, pos.second, fotos)
+            }
+            if (r.ok) {
+                fotos.forEach { runCatching { it.delete() } }
+                verificacionUi.value = verificacionUi.value.copy(
+                    enviando = false,
+                    resultado = r.json()?.optString("mensaje")?.takeIf { it.isNotBlank() }
+                        ?: "Verificación registrada.",
+                )
+                cargarMiRecinto()
+            } else {
+                verificacionUi.value = verificacionUi.value.copy(
+                    enviando = false,
+                    error = if (r.code == 0) {
+                        "No se pudo enviar (${r.mensaje()}). La verificación necesita internet: intente de nuevo."
+                    } else {
+                        r.mensaje()
+                    },
+                )
+            }
+        }
+    }
+
+    /** Ejecuta la llamada y, ante un 401, renueva el token y reintenta una vez. */
+    private suspend fun conToken(llamada: suspend () -> smre.chofer.data.remote.Respuesta): smre.chofer.data.remote.Respuesta {
+        val r = llamada()
+        if (r.code != 401) return r
+        val reg = registro.value ?: store.registroActual() ?: return r
+        return if (repo.asegurarToken(reg, forzar = true) is TokenResult.Ok) llamada() else r
+    }
+
+    private fun leerMiRecinto(j: JSONObject): MiRecinto {
+        val rec = j.optJSONObject("recinto")
+        val lista = j.optJSONArray("checklist")
+        val ultima = j.optJSONObject("ultimaVerificacion")
+        return MiRecinto(
+            recinto = rec?.let {
+                RecintoAsignado(
+                    id = it.optLong("id"),
+                    codigo = it.optString("codigo"),
+                    nombre = it.optString("nombre"),
+                    municipio = it.optString("municipio").takeIf { m -> m.isNotBlank() && m != "null" },
+                    estado = it.optString("estado_verificacion", "pendiente"),
+                    latitud = if (it.isNull("latitud")) null else it.optDouble("latitud"),
+                    longitud = if (it.isNull("longitud")) null else it.optDouble("longitud"),
+                )
+            },
+            checklist = (0 until (lista?.length() ?: 0)).map { i ->
+                val c = lista!!.getJSONObject(i)
+                CondicionRecinto(c.optString("clave"), c.optString("texto"))
+            },
+            radioMetros = j.optInt("radioMetros", 300),
+            ultimaCumple = ultima?.optBoolean("cumple"),
+            ultimaFecha = ultima?.optString("creado_en"),
+        )
+    }
+
     fun cargarRutaRecinto() {
         viewModelScope.launch {
             val reg = registro.value ?: store.registroActual()

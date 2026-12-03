@@ -12,6 +12,7 @@ import { PrediccionModule } from './prediccion/prediccion.module';
 import { DispositivosModule } from './dispositivos/dispositivos.module';
 import { CdlModule } from './cdl/cdl.module';
 import { NotariosModule } from './notarios/notarios.module';
+import { RecintosModule } from './recintos/recintos.module';
 import { HealthController } from './health.controller';
 import { SecurityLogFilter } from './common/security-log.filter';
 
@@ -29,6 +30,7 @@ import { SecurityLogFilter } from './common/security-log.filter';
     DispositivosModule,
     CdlModule,
     NotariosModule,
+    RecintosModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: SecurityLogFilter }],

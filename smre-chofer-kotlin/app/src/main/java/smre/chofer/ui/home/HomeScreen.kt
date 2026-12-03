@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Battery5Bar
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.LocationOn
@@ -94,6 +95,7 @@ fun HomeScreen(
     onIrARecorrido: () -> Unit,
     onIrAMaletas: () -> Unit,
     onIrAAlertas: () -> Unit,
+    onVerificarRecinto: () -> Unit,
 ) {
     val reg by vm.registro.collectAsState()
     val estado by vm.tracking.collectAsState()
@@ -364,6 +366,14 @@ fun HomeScreen(
                     onClick = onIrAMaletas,
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            FilaAccion(
+                icono = Icons.Filled.FactCheck,
+                titulo = "Verificar mi recinto",
+                detalle = "Condiciones y fotos del recinto asignado",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onVerificarRecinto,
+            )
             Spacer(Modifier.height(10.dp))
             BotonPrincipal(
                 texto = "Reportar emergencia (SOS)",

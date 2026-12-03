@@ -117,6 +117,16 @@ class SmreRepository(
                 acceso.mensaje ?: "Este IMEI está vinculado a otro dispositivo.",
             )
         }
+        // El servidor ya no conoce este teléfono (base restaurada o cambio de
+        // servidor): se vuelve a dar de alta con el registro guardado.
+        if (acceso.code == 404) {
+            val alta = api.registrarDispositivo(reg)
+            if (alta.ok && alta.token != null) {
+                store.guardarToken(alta.token, alta.expiraEn)
+                store.marcarServidorOk()
+                return TokenResult.Ok
+            }
+        }
         return TokenResult.Offline
     }
 

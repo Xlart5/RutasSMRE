@@ -186,6 +186,44 @@ class SmreApi(private val store: RegistroStore) {
 
     suspend fun salud(): Respuesta = get("/health", auth = false)
 
+    // ------------------------------------------------- verificación de recinto
+
+    suspend fun miRecinto(): Respuesta = get("/recintos/mi-recinto")
+
+    /** Envía la verificación del recinto (multipart, hasta 5 fotos JPG). */
+    suspend fun verificarRecinto(
+        recintoId: Long,
+        checklistJson: String,
+        cumple: Boolean,
+        observaciones: String,
+        lat: Double,
+        lon: Double,
+        fotos: List<File>,
+    ): Respuesta = withContext(Dispatchers.IO) {
+        try {
+            val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("checklist", checklistJson)
+                .addFormDataPart("cumple", cumple.toString())
+                .addFormDataPart("latitud", lat.toString())
+                .addFormDataPart("longitud", lon.toString())
+            observaciones.trim().takeIf { it.isNotEmpty() }
+                ?.let { builder.addFormDataPart("observaciones", it) }
+            fotos.filter { it.exists() }.take(5).forEach { f ->
+                builder.addFormDataPart("fotos", f.name, f.asRequestBody("image/jpeg".toMediaType()))
+            }
+            val req = Request.Builder()
+                .url("${base()}/recintos/$recintoId/verificacion")
+                .post(builder.build())
+                .header("Accept", "application/json")
+            autorizacion()?.let { req.header("Authorization", it) }
+            client.newCall(req.build()).execute().use {
+                Respuesta(it.code, it.body?.string() ?: "")
+            }
+        } catch (e: Exception) {
+            Respuesta(0, "", e.message ?: "Sin conexión con el servidor")
+        }
+    }
+
     // ------------------------------------------------------------------- GPS
 
     suspend fun enviarPunto(p: Punto): Respuesta =

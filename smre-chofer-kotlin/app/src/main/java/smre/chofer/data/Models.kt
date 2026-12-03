@@ -162,3 +162,25 @@ object Catalogos {
         "otro" to "Otro",
     )
 }
+
+/** Recinto asignado al notario, tal como lo devuelve GET /recintos/mi-recinto. */
+data class RecintoAsignado(
+    val id: Long,
+    val codigo: String,
+    val nombre: String,
+    val municipio: String?,
+    val estado: String,
+    val latitud: Double?,
+    val longitud: Double?,
+)
+
+data class CondicionRecinto(val clave: String, val texto: String)
+
+data class MiRecinto(
+    val recinto: RecintoAsignado?,
+    val checklist: List<CondicionRecinto>,
+    val radioMetros: Int,
+    /** Última verificación de este notario: cumple y fecha ISO. */
+    val ultimaCumple: Boolean?,
+    val ultimaFecha: String?,
+)

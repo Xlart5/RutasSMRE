@@ -690,6 +690,15 @@ p {
   align-items: center;
   gap: 4px;
   min-width: 0;
+  /* Con muchos módulos el menú se desplaza dentro del encabezado en lugar de
+     desbordar la página o tapar el reloj y el usuario. */
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.nav::-webkit-scrollbar {
+  display: none;
 }
 .nav-link {
   position: relative;
@@ -732,6 +741,7 @@ p {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 0 0 auto;
 }
 .header-pill {
   display: inline-flex;

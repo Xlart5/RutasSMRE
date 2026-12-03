@@ -1,12 +1,22 @@
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppShell from '../components/AppShell';
-import { COLOR_ESTADO, type PuntoNotario } from '../lib/notarios';
+import { COLOR_ESTADO_NOTARIO as COLOR_ESTADO, type PuntoMapa } from '../lib/mapa';
 import { apiFetch } from '../lib/api';
 import { claims } from '../lib/auth';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
-const NotariosMap = dynamic(() => import('../components/NotariosMap'), { ssr: false });
+const MapaPuntos = dynamic(() => import('../components/MapaPuntos'), { ssr: false });
+
+type PuntoNotario = {
+  id: string;
+  nombre: string;
+  ci: string;
+  lat: number;
+  lon: number;
+  estado: string;
+  municipio?: string | null;
+};
 const UbicacionPicker = dynamic(() => import('../components/UbicacionPicker'), {
   ssr: false,
 });
@@ -477,6 +487,20 @@ export default function NotariosPage() {
     URL.revokeObjectURL(url);
   };
 
+  // Memorizado: si cambiara en cada render, el mapa se reencuadraría al escribir.
+  const puntosMapa = useMemo<PuntoMapa[]>(
+    () =>
+      puntos.map((p) => ({
+        id: p.id,
+        lat: p.lat,
+        lon: p.lon,
+        color: COLOR_ESTADO[p.estado] ?? '#64748b',
+        titulo: p.nombre,
+        detalle: `CI ${p.ci}${p.municipio ? ` · ${p.municipio}` : ''}`,
+      })),
+    [puntos],
+  );
+
   if (!autorizado) return null;
 
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
@@ -660,7 +684,11 @@ export default function NotariosPage() {
           </div>
         </div>
         <div className="card-body" style={{ paddingTop: 0 }}>
-          <NotariosMap puntos={puntos} onSeleccionar={esAdmin ? (id) => void abrirPorId(id) : undefined} />
+          <MapaPuntos
+            etiqueta="Mapa de domicilios de notarios"
+            puntos={puntosMapa}
+            onSeleccionar={esAdmin ? (id) => void abrirPorId(id) : undefined}
+          />
         </div>
       </section>
 

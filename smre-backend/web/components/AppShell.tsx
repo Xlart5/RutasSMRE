@@ -24,6 +24,16 @@ function IconPeople() {
   );
 }
 
+function IconBuilding() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 20V9l8-5 8 5v11" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M9 20v-5h6v5M3 20h18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="m9.5 10.5 1.8 1.8 3.4-3.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function IconHistory() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -135,6 +145,7 @@ function Clock() {
 const NAV: NavItem[] = [
   { href: '/', label: 'En vivo', icon: <IconLive /> },
   { href: '/notarios', label: 'Notarios', icon: <IconPeople /> },
+  { href: '/recintos', label: 'Recintos', icon: <IconBuilding /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
   { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
   { href: '/maletas', label: 'Maletas', icon: <IconBox /> },

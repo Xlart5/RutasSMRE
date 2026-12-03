@@ -247,6 +247,22 @@ export class MaletasService {
     return normalizarLugar(r.rows[0]);
   }
 
+  /** Un recinto depurado no recibe maletas (regla de la fase 2). */
+  private async exigirNoDepurado(recinto: number | string): Promise<void> {
+    const r = await this.db.pool.query(
+      typeof recinto === 'number'
+        ? `SELECT codigo FROM recintos WHERE id = $1 AND estado_verificacion = 'depurado'`
+        : `SELECT codigo FROM recintos
+           WHERE upper(codigo) = upper($1) AND estado_verificacion = 'depurado'`,
+      [recinto],
+    );
+    if (r.rows[0]) {
+      throw new ConflictException(
+        `El recinto ${r.rows[0].codigo} fue depurado y no puede recibir maletas`,
+      );
+    }
+  }
+
   private async recintoPorCodigo(codigo: string): Promise<RecintoFila> {
     const r = await this.db.pool.query(
       `SELECT id, codigo, nombre, direccion, latitud, longitud, tipo,
@@ -479,6 +495,8 @@ export class MaletasService {
 
     let recintoId: number | null = null;
     if (dto.recinto) {
+      // Antes del upsert: no se debe tocar un recinto depurado.
+      await this.exigirNoDepurado(dto.recinto.codigo.trim());
       const r = await this.db.pool.query(
         `INSERT INTO recintos (codigo, nombre, direccion, latitud, longitud, posicion, tipo)
          VALUES ($1::text, $2::text, $3::text,
@@ -596,6 +614,7 @@ export class MaletasService {
           `${recinto.codigo} no es un recinto electoral`,
         );
       }
+      await this.exigirNoDepurado(recinto.id);
     }
 
     // Alta de la maleta y su evento inicial en una sola transacción. Si dos
@@ -925,6 +944,7 @@ export class MaletasService {
           `${destino.codigo} no es un recinto electoral`,
         );
       }
+      await this.exigirNoDepurado(destino.id);
       nuevoRecintoId = destino.id;
     } else if (dto.recintoCodigo?.trim()) {
       const esperado = (actual.recinto_codigo || '').toUpperCase();
