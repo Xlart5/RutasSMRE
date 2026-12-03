@@ -19,6 +19,11 @@ const ROLES_PANEL = ['admin', 'monitor'];
     credentials: true,
     methods: ['GET', 'POST'],
   },
+  // La opción `cors` solo cubre el polling HTTP: el upgrade a WebSocket se
+  // valida aquí. Sin esto, cualquier página podía abrir el socket (aunque
+  // seguía necesitando un token de panel válido).
+  allowRequest: (req: any, callback: any) =>
+    callback(null, origenPermitido(req?.headers?.origin)),
   namespace: '/gps',
 })
 export class GpsGateway implements OnGatewayConnection {
@@ -47,8 +52,16 @@ export class GpsGateway implements OnGatewayConnection {
         throw new Error('rol insuficiente');
       }
       client.data.user = usuario;
-    } catch {
-      client.emit('no_autorizado', { mensaje: 'Token inválido o ausente' });
+    } catch (error) {
+      const motivo =
+        error instanceof Error ? error.message : 'token inválido';
+      // Distinguir "sin token / token inválido" de "token válido sin permiso":
+      // un chofer autenticado no debe recibir posiciones de otros vehículos.
+      const mensaje =
+        motivo === 'rol insuficiente'
+          ? 'Se requiere rol admin o monitor para el panel GPS'
+          : 'Token inválido o ausente';
+      client.emit('no_autorizado', { mensaje, motivo });
       client.disconnect(true);
     }
   }
