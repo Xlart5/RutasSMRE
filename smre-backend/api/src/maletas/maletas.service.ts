@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { PoolClient } from 'pg';
 import * as QRCode from 'qrcode';
 import { DatabaseService } from '../database/database.service';
 import { StorageService } from '../storage/storage.service';
@@ -245,6 +246,26 @@ export class MaletasService {
       throw new NotFoundException(`El lugar ${id} no existe`);
     }
     return normalizarLugar(r.rows[0]);
+  }
+
+  /**
+   * Enlaza la maleta con la primera mesa libre de su recinto y le pasa el
+   * notario asignado a esa mesa (fase 3). Si no hay mesas cargadas, no hace
+   * nada: la maleta se enlazará al generar las mesas.
+   */
+  private async vincularMesa(cliente: PoolClient, maletaId: string, recintoId: number): Promise<void> {
+    await cliente.query(
+      `WITH libre AS (
+         SELECT id FROM mesas WHERE recinto_id = $2 AND maleta_id IS NULL
+         ORDER BY numero LIMIT 1 FOR UPDATE SKIP LOCKED
+       ), m AS (
+         UPDATE mesas SET maleta_id = $1 FROM libre WHERE mesas.id = libre.id
+         RETURNING mesas.id, mesas.notario_id
+       )
+       UPDATE maletas SET mesa_id = m.id, notario_id = COALESCE(m.notario_id, maletas.notario_id)
+       FROM m WHERE maletas.id = $1 AND maletas.mesa_id IS NULL`,
+      [maletaId, recintoId],
+    );
   }
 
   /** Un recinto depurado no recibe maletas (regla de la fase 2). */
@@ -667,6 +688,8 @@ export class MaletasService {
           }),
         ],
       );
+
+      if (recinto) await this.vincularMesa(cliente, r.rows[0].id, recinto.id);
 
       await cliente.query('COMMIT');
     } catch (error: any) {
@@ -1091,6 +1114,8 @@ export class MaletasService {
           JSON.stringify(metadata),
         ],
       );
+
+      if (nuevoRecintoId !== null) await this.vincularMesa(cliente, actual.id, nuevoRecintoId);
 
       await cliente.query('COMMIT');
     } catch (error) {

@@ -4,6 +4,7 @@ import AppShell from '../components/AppShell';
 import { COLOR_ESTADO_NOTARIO as COLOR_ESTADO, type PuntoMapa } from '../lib/mapa';
 import { apiFetch } from '../lib/api';
 import { claims } from '../lib/auth';
+import { leerCsv, normalizar } from '../lib/csv';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
 const MapaPuntos = dynamic(() => import('../components/MapaPuntos'), { ssr: false });
@@ -149,45 +150,6 @@ const NUMERICOS = new Set(['domicilioLat', 'domicilioLon', 'circunscripcion', 'r
 const PLANTILLA =
   'ci;nombres;apellidos;telefono;correo;direccion;latitud;longitud;provincia;municipio;circunscripcion;recinto_id\n' +
   '1234567;Juan Carlos;Mamani Quispe;70712345;;Av. Villazón km 4;-17.3800;-66.1200;Cercado;Cochabamba;20;\n';
-
-const normalizar = (t: string) =>
-  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s_\-]/g, '');
-
-/** Parser CSV mínimo: comillas dobles, separador `;` o `,` (se detecta). */
-function leerCsv(texto: string): string[][] {
-  const limpio = texto.replace(/^﻿/, '');
-  const primera = limpio.split(/\r?\n/, 1)[0] ?? '';
-  const sep = (primera.match(/;/g)?.length ?? 0) >= (primera.match(/,/g)?.length ?? 0) ? ';' : ',';
-  const filas: string[][] = [];
-  let fila: string[] = [];
-  let celda = '';
-  let comillas = false;
-  for (let i = 0; i < limpio.length; i++) {
-    const c = limpio[i];
-    if (comillas) {
-      if (c === '"' && limpio[i + 1] === '"') {
-        celda += '"';
-        i++;
-      } else if (c === '"') comillas = false;
-      else celda += c;
-    } else if (c === '"') comillas = true;
-    else if (c === sep) {
-      fila.push(celda);
-      celda = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && limpio[i + 1] === '\n') i++;
-      fila.push(celda);
-      filas.push(fila);
-      fila = [];
-      celda = '';
-    } else celda += c;
-  }
-  if (celda || fila.length) {
-    fila.push(celda);
-    filas.push(fila);
-  }
-  return filas.filter((f) => f.some((c) => c.trim() !== ''));
-}
 
 /** Convierte el CSV en objetos para `POST /notarios/importar`. */
 function filasDesdeCsv(texto: string): { filas: Record<string, unknown>[]; ignoradas: string[] } {
@@ -479,7 +441,7 @@ export default function NotariosPage() {
   };
 
   const descargarPlantilla = () => {
-    const url = URL.createObjectURL(new Blob(['﻿' + PLANTILLA], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + PLANTILLA], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = 'plantilla_notarios.csv';

@@ -183,4 +183,6 @@ data class MiRecinto(
     /** Última verificación de este notario: cumple y fecha ISO. */
     val ultimaCumple: Boolean?,
     val ultimaFecha: String?,
+    /** Números de mesa (= maletas) asignados a este notario. */
+    val misMesas: List<Int> = emptyList(),
 )

@@ -530,6 +530,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             radioMetros = j.optInt("radioMetros", 300),
             ultimaCumple = ultima?.optBoolean("cumple"),
             ultimaFecha = ultima?.optString("creado_en"),
+            misMesas = j.optJSONArray("misMesas")?.let { a ->
+                (0 until a.length()).map { a.getJSONObject(it).optInt("numero") }
+            }.orEmpty(),
         )
     }
 

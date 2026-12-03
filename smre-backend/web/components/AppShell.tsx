@@ -146,6 +146,7 @@ const NAV: NavItem[] = [
   { href: '/', label: 'En vivo', icon: <IconLive /> },
   { href: '/notarios', label: 'Notarios', icon: <IconPeople /> },
   { href: '/recintos', label: 'Recintos', icon: <IconBuilding /> },
+  { href: '/asignacion', label: 'Asignación', icon: <IconBox /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
   { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
   { href: '/maletas', label: 'Maletas', icon: <IconBox /> },

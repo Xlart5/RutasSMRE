@@ -221,7 +221,7 @@ export class RecintosService implements OnModuleInit {
     if (!notario.recinto_id) {
       return { notario, recinto: null, ultimaVerificacion: null, checklist: CHECKLIST_RECINTO };
     }
-    const [recinto, ultima, radio] = await Promise.all([
+    const [recinto, ultima, radio, mesas] = await Promise.all([
       this.recinto(Number(notario.recinto_id)),
       this.db.pool.query(
         `SELECT id, cumple, checklist, observaciones, creado_en
@@ -230,10 +230,17 @@ export class RecintosService implements OnModuleInit {
         [notario.recinto_id, notario.id],
       ),
       this.radioVerificacion(),
+      this.db.pool.query(
+        `SELECT m.numero, mt.codigo_qr AS maleta
+         FROM mesas m LEFT JOIN maletas mt ON mt.id = m.maleta_id
+         WHERE m.notario_id = $1 ORDER BY m.numero`,
+        [notario.id],
+      ),
     ]);
     return {
       notario,
       recinto,
+      misMesas: mesas.rows,
       ultimaVerificacion: ultima.rows[0] ?? null,
       checklist: CHECKLIST_RECINTO,
       radioMetros: radio,

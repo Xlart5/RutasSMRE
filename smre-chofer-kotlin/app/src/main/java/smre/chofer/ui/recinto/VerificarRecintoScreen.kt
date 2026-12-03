@@ -180,6 +180,14 @@ fun VerificarRecintoScreen(vm: AppViewModel, onCerrar: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                         color = Navy,
                     )
+                    if (datos.misMesas.isNotEmpty()) {
+                        Text(
+                            "Sus mesas (maletas): ${datos.misMesas.joinToString(", ")}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Ink,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                     datos.ultimaCumple?.let { ok ->
                         Text(
                             "Su última verificación: ${if (ok) "cumple" else "no cumple"}",

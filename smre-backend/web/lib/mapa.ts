@@ -22,3 +22,19 @@ export const COLOR_ESTADO_RECINTO: Record<string, string> = {
   observado: '#d97706',
   depurado: '#b91c1c',
 };
+
+export type LineaMapa = {
+  id: string;
+  desde: [number, number];
+  hasta: [number, number];
+  color: string;
+  titulo: string;
+  detalle?: string;
+};
+
+/** Color de una línea domicilio → recinto según la distancia. */
+export function colorDistancia(km: number): string {
+  if (km < 10) return '#15803d';
+  if (km < 30) return '#d97706';
+  return '#b91c1c';
+}
