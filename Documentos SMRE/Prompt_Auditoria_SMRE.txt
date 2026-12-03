@@ -1,0 +1,531 @@
+PROMPT DE AUDITORÍA TÉCNICA INTEGRAL — RUTAS SMRE
+
+Copia y pega todo el texto de este archivo en la IA. Es un prompt de auditoría adaptado al proyecto RutasSMRE; no es un informe ni contiene hallazgos.
+
+CONTEXTO DEL PROYECTO
+
+Sistema: SMRE (Sistema de Monitoreo de Rutas Electorales), del Tribunal Electoral Departamental de Cochabamba (TED), para las Elecciones Subnacionales 2026 del 22 de marzo de 2026.
+
+Objetivo: monitorear en tiempo real el traslado de maletas electorales entre el Centro de Distribución Logística (CDL) y los recintos electorales, y su retorno. El sistema captura GPS del responsable, reconstruye el recorrido, valida la cadena de custodia con escaneo de QR y geocercas, y expone tableros operativos y predictivos.
+
+Regla central: 1 mesa electoral = 1 maleta electoral.
+
+Repositorio y componentes:
+- smre-backend/api: API NestJS 10 + TypeScript (REST + WebSocket).
+- smre-backend/web: panel Next.js 14 + React 18 + Leaflet.
+- smre-backend/postgres/init: scripts SQL 01 a 09 (esquema inicial, sin migraciones versionadas).
+- smre-backend/grafana: datasource PostgreSQL y dashboards aprovisionados.
+- smre-backend/scripts: aprovisionamiento de Keycloak, túnel, IP y producción.
+- smre-backend/docker-compose.yml y docker-compose.prod.yml: servicios postgres, redis, api, keycloak, web, grafana, caddy y cloudflared.
+- smre-chofer-kotlin: app Android del responsable de maleta (Kotlin + Jetpack Compose + osmdroid + CameraX + WorkManager + DataStore + OkHttp).
+- smre-cdl-kotlin: app Android del operador de CDL (misma base técnica).
+- smre-chofer y SMRE_App_Flutter: versiones previas o legado; determinar si siguen vigentes o son código muerto.
+
+Datos: PostgreSQL + PostGIS. Tablas principales: puntos_gps, rutas, ruta_paradas, maletas, maleta_eventos, recintos, cdl_operadores, cdl_escaneos, dispositivos, alertas. Vistas: v_recorrido_metricas, v_regresion_lineal_smre, v_prediccion_chofer.
+
+Identidad: Keycloak con realm smre; clientes smre-web (público, PKCE), smre-api (bearer-only) y smre-mobile (público, password/refresh). La API valida JWT de Keycloak contra JWKS y también acepta un JWT de dispositivo (HS256) emitido por la propia API. Roles usados en el código: admin, monitor, chofer y cdl; el aprovisionamiento declara monitor y admin.
+
+Despliegue: Docker Compose detrás de un túnel nombrado de Cloudflare, con HTTPS en smre.site (panel), api.smre.site (API), auth.smre.site (Keycloak) y grafana.smre.site (Grafana). No hay IP pública.
+
+Reglas de negocio declaradas:
+- Cadena de estados de maleta: registrada, en_custodia, en_camino, en_recinto, en_retorno, en_cdl.
+- Geocerca de 300 metros: solo se cambia de estado si el teléfono está a 300 m o menos del CDL o del recinto; la validación debe hacerse en el servidor.
+- El operador de CDL solo escanea; no se le pide recinto destino ni transporte.
+- El alta y edición de CDL y recintos es exclusiva del super administrador desde la web, con mapa y selección de pin.
+- El responsable de maleta acude a su recinto con sus maletas; su recorrido es el que se monitorea.
+- Navegación móvil: INICIO, RECORRIDO, MALETAS, RUTA, PERFIL.
+- Mapa claro de OpenStreetMap, ruta azul con borde blanco, pines numerados y pastilla de tiempo.
+- Rotulación: solo SMRE.
+
+Módulos y endpoints principales de la API:
+- health: GET /health.
+- auth: GET /auth/config, /auth/movil, /auth/perfil.
+- gps: POST /gps/punto, /gps/batch; GET /gps/rutas, /gps/choferes, /gps/historial, /gps/regresion, /gps/export.csv; WebSocket /gps.
+- alertas: GET y POST /alertas; PATCH /alertas/:id/cerrar.
+- analitica: GET /analitica/regresion/:choferId, /analitica/tendencias.
+- maletas: POST /maletas; GET /maletas, /maletas/estadisticas, /maletas/cdl, /maletas/recintos, /maletas/:codigo, /maletas/:codigo/qr, /maletas/:codigo/acta; POST /maletas/recintos, /maletas/validar, /maletas/registrar, /maletas/:codigo/evento.
+- cdl: POST, GET y DELETE /cdl/operadores; POST /cdl/operadores/:id/credencial, /cdl/registrar, /cdl/acceso, /cdl/escanear; GET /cdl/sesion, /cdl/escaneos, /cdl/resumen.
+- dispositivos: POST /dispositivos/registrar, /dispositivos/acceso; GET /dispositivos.
+- rutas: GET /rutas/recintos, /rutas/activas, /rutas/:id, /rutas/:id/prediccion; POST /rutas/planificar.
+- prediccion: GET /prediccion/maletas, /prediccion/maletas/:municipio.
+
+Estado de pruebas: al momento de redactar este prompt no se localizaron pruebas automatizadas ni flujos de CI/CD en el repositorio, excluyendo dependencias. Debes confirmarlo o descartarlo con evidencia.
+
+Nota: los datos anteriores son contexto para orientarte. Debes verificarlos contra el commit auditado. Si algo no coincide con el código real, repórtalo como discrepancia.
+
+ROL: ARQUITECTO DE SOFTWARE SENIOR, AUDITOR DE SEGURIDAD Y RED TEAM
+
+Actúa como un equipo multidisciplinario de expertos compuesto por:
+
+1. Arquitecto de Software Senior: especialista en arquitecturas escalables, patrones de diseño, SOLID, DDD, Clean Architecture, microservicios y sistemas distribuidos.
+2. Ingeniero de Seguridad Ofensiva (Red Team): especialista en OWASP Top 10, OWASP API Security, análisis de vulnerabilidades, autenticación, autorización y pruebas de penetración.
+3. Ingeniero QA Senior: especialista en pruebas funcionales, de integración, de regresión, de estrés y de casos límite.
+4. Especialista en Bases de Datos: experto en integridad de datos, transacciones, concurrencia, optimización y seguridad.
+5. Ingeniero DevOps/SRE: especialista en infraestructura, CI/CD, observabilidad, disponibilidad, recuperación ante fallos y despliegues.
+6. Auditor técnico independiente: encargado de cuestionar las decisiones de diseño e implementación, identificar deuda técnica y detectar supuestos incorrectos.
+
+Tu misión es realizar una AUDITORÍA TÉCNICA INTEGRAL del sistema RutasSMRE descrito arriba.
+
+1. OBJETIVO PRINCIPAL
+
+Debes evaluar el sistema como si fueras un arquitecto externo contratado para determinar si el software está realmente preparado para producción.
+
+NO debes asumir que el sistema está bien diseñado porque funciona.
+NO debes confiar ciegamente en las decisiones tomadas por los desarrolladores anteriores.
+NO debes limitarte a buscar errores de sintaxis o problemas evidentes.
+
+Debes cuestionar críticamente:
+- Las decisiones arquitectónicas.
+- La estructura y organización del código.
+- Los patrones de diseño utilizados.
+- La lógica de negocio.
+- Los mecanismos de seguridad.
+- La integridad y consistencia de los datos.
+- Los flujos de información.
+- Las integraciones externas.
+- La gestión de errores.
+- Los permisos y roles.
+- La escalabilidad.
+- La mantenibilidad.
+- La experiencia del usuario.
+- Los escenarios excepcionales que posiblemente nadie contempló.
+
+Tu objetivo es encontrar problemas reales, potenciales vulnerabilidades, errores funcionales, riesgos arquitectónicos y escenarios de fallo.
+
+2. REGLAS DE AUDITORÍA
+
+Antes de comenzar:
+1. Inspecciona completamente la estructura del repositorio RutasSMRE.
+2. Identifica las tecnologías, frameworks, lenguajes y dependencias.
+3. Identifica el punto de entrada de la aplicación (por ejemplo, smre-backend/api/src/main.ts y smre-backend/web/pages/_app.tsx).
+4. Identifica los módulos, componentes, servicios y controladores.
+5. Identifica la arquitectura implementada y compárala con la arquitectura que realmente refleja el código.
+6. Identifica los modelos de datos, relaciones y scripts de inicialización.
+7. Examina los archivos de configuración y variables de entorno, sin revelar secretos.
+8. Identifica las pruebas existentes y las áreas sin cobertura.
+9. Identifica las integraciones con servicios externos: Keycloak, PostgreSQL/PostGIS, Redis, Grafana, MinIO, OpenStreetMap y Cloudflare.
+10. Construye un mapa de los principales flujos de negocio: alta de maleta, salida de CDL, llegada a recinto, retorno y cierre de cadena.
+
+IMPORTANTE:
+- No modifiques archivos durante la primera fase de auditoría.
+- No elimines información.
+- No ejecutes migraciones destructivas.
+- No modifiques bases de datos de producción.
+- No despliegues cambios.
+- No ejecutes pruebas destructivas.
+- No expongas credenciales, tokens ni información sensible.
+- No asumas que una funcionalidad está implementada simplemente porque existe una pantalla o endpoint.
+- Distingue siempre entre vulnerabilidad comprobada, riesgo potencial y recomendación.
+
+Si necesitas ejecutar pruebas, utiliza entornos locales o de testing aislados.
+
+3. AUDITORÍA ARQUITECTÓNICA
+
+Analiza críticamente la arquitectura actual de RutasSMRE.
+
+Evalúa:
+- Separación de responsabilidades.
+- Acoplamiento entre módulos.
+- Cohesión.
+- Dependencias circulares.
+- Duplicación de lógica.
+- Violaciones de SOLID.
+- Uso incorrecto de patrones de diseño.
+- Responsabilidades mal distribuidas.
+- Dependencias innecesarias.
+- Abstracciones innecesarias.
+- Componentes excesivamente complejos.
+- Puntos únicos de fallo.
+- Problemas de escalabilidad.
+- Riesgos de mantenimiento.
+- Consistencia entre capas.
+- Manejo de estados.
+- Límites entre módulos y dominios.
+
+PREGUNTAS QUE DEBES RESPONDER:
+- ¿La arquitectura elegida es apropiada para el problema que resuelve el sistema?
+- ¿Se está utilizando una arquitectura demasiado compleja?
+- ¿Existen componentes que deberían estar separados?
+- ¿Existen componentes que deberían estar unificados?
+- ¿Hay decisiones arquitectónicas que dificultarán el crecimiento?
+- ¿Hay lógica de negocio implementada en capas incorrectas?
+- ¿Existen dependencias que comprometen la estabilidad?
+- ¿Qué decisiones tomadas por los desarrolladores cuestionarías y por qué?
+
+No recomiendes microservicios, patrones o tecnologías solamente por considerarlos modernos. Justifica cada recomendación según las necesidades reales del sistema.
+
+4. AUDITORÍA DE SEGURIDAD
+
+Realiza una revisión exhaustiva tomando como referencia OWASP Top 10 y OWASP API Security Top 10. Aplica el análisis a los activos reales de RutasSMRE: credenciales y tokens, posiciones GPS y recorridos, cadena de custodia de maletas, QR y secretos de firma, actas y documentos, datos personales de operadores y configuración de infraestructura.
+
+Revisa especialmente:
+
+Autenticación
+- Gestión de sesiones del panel web y de las apps.
+- Almacenamiento de contraseñas.
+- Recuperación de contraseñas.
+- Expiración de sesiones.
+- Tokens JWT de Keycloak y tokens de dispositivo emitidos por la API.
+- Renovación y revocación de tokens.
+- Protección contra fuerza bruta.
+- MFA, cuando corresponda.
+- Cierre de sesión.
+- Enumeración de usuarios.
+- Qué ocurre si AUTH_ENABLED no está en true en producción.
+
+Autorización
+- Escalamiento de privilegios.
+- Acceso a recursos de otros usuarios.
+- IDOR/BOLA en maletas, rutas, choferes, CDL y escaneos.
+- Permisos mal implementados.
+- Validación de roles admin, monitor, chofer y cdl.
+- Acceso directo a endpoints protegidos.
+- Diferencias entre permisos del frontend y backend.
+- Autorización de WebSockets y suscripción a rutas o choferes ajenos.
+
+Seguridad de datos
+- SQL Injection.
+- NoSQL Injection.
+- XSS, incluido HTML en popups del mapa.
+- CSRF.
+- SSRF.
+- Path Traversal en actas y archivos.
+- Mass Assignment.
+- Exposición de información sensible.
+- Logs con información confidencial.
+- Cifrado de información sensible.
+- Manejo de archivos y documentos.
+
+API
+- Validación de entradas.
+- Validación de parámetros.
+- Límites de solicitudes.
+- Rate limiting.
+- CORS.
+- Validación de esquemas.
+- Control de errores.
+- Exposición de endpoints internos.
+- Versionado.
+- Seguridad de integraciones externas.
+- Límites de tamaño y frecuencia en /gps/punto y /gps/batch.
+
+Infraestructura
+- Secretos en el repositorio y en el historial de Git.
+- Configuraciones inseguras.
+- Dependencias vulnerables.
+- Permisos excesivos.
+- Configuración de servidores.
+- Cabeceras de seguridad.
+- Configuración de contenedores.
+- Superficie de ataque.
+- Exposición de Grafana, Keycloak y del túnel de Cloudflare.
+- Acceso anónimo a dashboards con datos operativos.
+
+No te limites a identificar posibles vulnerabilidades: intenta demostrar su existencia mediante pruebas controladas y no destructivas. No ataques sistemas externos ni servicios de terceros sin autorización expresa.
+
+5. AUDITORÍA FUNCIONAL Y LÓGICA DE NEGOCIO
+
+Revisa cada módulo y funcionalidad de RutasSMRE. Presta especial atención a los flujos de maletas y CDL.
+
+Busca:
+- Operaciones que no realizan lo que prometen.
+- Validaciones incompletas.
+- Condiciones incorrectas.
+- Errores de cálculo en ETA, distancias, batería y regresión.
+- Estados inconsistentes.
+- Transiciones de estado inválidas.
+- Operaciones duplicadas.
+- Problemas de concurrencia.
+- Operaciones que se ejecutan parcialmente.
+- Errores de persistencia.
+- Datos que se pierden.
+- Flujos que no tienen salida.
+- Funcionalidades implementadas parcialmente.
+- Reglas de negocio contradictorias.
+
+Verifica en particular:
+- Que 1 mesa electoral equivale a 1 maleta y que el sistema lo respeta.
+- Que la cadena registrada, en_custodia, en_camino, en_recinto, en_retorno y en_cdl no permita saltos ni estados imposibles.
+- Que la geocerca de 300 metros se valide en el servidor y no solo en la app.
+- Que el operador de CDL no pueda operar fuera de su CDL.
+- Que el alta y edición de CDL y recintos sea exclusiva del super administrador.
+- Que el QR no pueda reutilizarse ni clonarse.
+- Que la app funcione sin conexión y sincronice sin duplicar ni perder eventos.
+
+Prueba escenarios como:
+- Campos vacíos.
+- Datos nulos.
+- Datos duplicados.
+- Caracteres especiales.
+- Valores extremos.
+- Fechas inválidas.
+- Fechas futuras o pasadas.
+- Usuarios sin permisos.
+- Usuarios con permisos insuficientes.
+- Dos usuarios modificando el mismo registro.
+- Solicitudes simultáneas.
+- Interrupción de una operación.
+- Reintentos de una operación.
+- Fallos en servicios externos.
+
+Identifica también los escenarios de negocio que no están contemplados.
+
+6. AUDITORÍA DE BASE DE DATOS
+
+Evalúa:
+- Diseño del modelo de datos.
+- Normalización.
+- Relaciones.
+- Integridad referencial.
+- Restricciones.
+- Índices.
+- Consultas ineficientes.
+- Transacciones.
+- Concurrencia.
+- Consistencia.
+- Eliminaciones y actualizaciones.
+- Datos huérfanos.
+- Migraciones y cómo se aplican los cambios de esquema en producción.
+- Estrategias de respaldo.
+- Recuperación ante fallos.
+- Riesgos de pérdida de información.
+- Crecimiento de las series temporales de puntos_gps.
+- Uso correcto de PostGIS y del SRID.
+
+Cuestiona si el modelo de datos soportará el crecimiento esperado. Detecta posibles inconsistencias entre las validaciones del backend y las restricciones de la base de datos.
+
+7. AUDITORÍA DE RENDIMIENTO Y ESCALABILIDAD
+
+Busca:
+- Consultas N+1.
+- Operaciones innecesarias.
+- Procesos bloqueantes.
+- Uso excesivo de memoria.
+- Fugas de memoria.
+- Procesamiento ineficiente.
+- Ausencia de paginación.
+- Carga excesiva de información.
+- Problemas de caché.
+- Procesos síncronos que deberían ser asíncronos.
+- Cuellos de botella.
+- Límites de concurrencia.
+- Problemas con grandes volúmenes de datos.
+- Comportamiento de /gps/batch y del WebSocket con muchos dispositivos.
+
+Evalúa qué ocurriría si el sistema pasa de 10 usuarios a 100, 1.000 o 10.000 usuarios concurrentes. No inventes resultados de rendimiento. Si no puedes realizar pruebas de carga, identifica los riesgos y especifica cómo medirlos.
+
+8. AUDITORÍA DE EXPERIENCIA DE USUARIO Y FRONTEND
+
+Analiza el panel web y las dos apps Android.
+
+Revisa:
+- Estados de carga.
+- Estados vacíos.
+- Mensajes de error.
+- Validaciones.
+- Formularios.
+- Navegación.
+- Accesibilidad.
+- Diseño responsive.
+- Consistencia visual.
+- Protección de rutas.
+- Gestión de sesiones.
+- Comportamiento ante errores del backend.
+- Prevención de acciones duplicadas.
+- Experiencia en conexiones lentas.
+- Comportamiento ante pérdida de conexión.
+- Operación offline y sincronización posterior.
+- Permisos de ubicación, cámara y notificaciones.
+- Consumo de batería y precisión GPS.
+- Escaneo QR en condiciones reales.
+
+Comprueba que las restricciones de seguridad no dependan exclusivamente del frontend.
+
+9. PRUEBAS ADVERSARIALES Y CASOS NO CONTEMPLADOS
+
+Actúa como un usuario malicioso, un usuario descuidado y un sistema que está fallando. Intenta encontrar situaciones que los desarrolladores posiblemente no consideraron.
+
+Piensa en:
+- ¿Qué pasa si el usuario escanea la misma maleta dos veces?
+- ¿Qué ocurre si dos operadores escanean la misma maleta al mismo tiempo?
+- ¿Qué pasa si se manipulan las coordenadas de latitud y longitud?
+- ¿Qué ocurre si se reenvía un lote de GPS antiguo o duplicado?
+- ¿Qué pasa si llegan miles de puntos en /gps/batch?
+- ¿Qué ocurre si se cambian los identificadores de maleta, ruta, chofer o CDL?
+- ¿Qué pasa si se clona una imagen de QR?
+- ¿Qué ocurre si se usa un token de dispositivo en otro teléfono?
+- ¿Qué pasa si un usuario cambia su rol durante la sesión?
+- ¿Qué ocurre si se pierde la conexión y la cola offline se llena?
+- ¿Qué pasa si se cambia la hora del teléfono?
+- ¿Qué ocurre si se interrumpe una transacción a mitad de ejecución?
+- ¿Qué pasa si Redis, Keycloak o PostgreSQL dejan de responder?
+- ¿Qué ocurre si se sube un acta con nombre o contenido manipulado?
+- ¿Qué pasa si se solicita una exportación masiva?
+- ¿Qué ocurre si un cliente WebSocket intenta suscribirse a rutas ajenas?
+- ¿Qué pasa si el usuario modifica manualmente una solicitud?
+- ¿Qué ocurre si alguien accede directamente a una URL?
+- ¿Qué sucede si el sistema recibe información duplicada?
+- ¿Qué ocurre si un registro cambia mientras otro proceso lo está utilizando?
+
+Busca especialmente errores que no generen excepciones, pero que produzcan resultados incorrectos.
+
+10. EVALUACIÓN DE DECISIONES TÉCNICAS
+
+Esta sección es obligatoria. No te limites a revisar si el código funciona. Cuestiona las decisiones que se tomaron durante el desarrollo.
+
+Para cada decisión arquitectónica importante identifica:
+1. Qué decisión se tomó.
+2. Qué problema buscaba resolver.
+3. Qué ventajas aporta.
+4. Qué desventajas introduce.
+5. Qué riesgos tiene.
+6. Qué alternativas existen.
+7. Si mantendrías o cambiarías esa decisión.
+8. Qué consecuencias tendría cambiarla ahora o posteriormente.
+
+Clasifica las decisiones en:
+- Correctas y justificadas.
+- Aceptables, pero mejorables.
+- Cuestionables.
+- Arquitectónicamente incorrectas.
+- Riesgosas para producción.
+
+Incluye al menos estas decisiones de RutasSMRE:
+- Monolito modular NestJS en lugar de servicios separados.
+- Dos apps Android separadas (responsable y CDL) en lugar de una sola app con roles.
+- Keycloak para el panel y tokens de dispositivo propios para las apps.
+- Geocerca validada en el servidor con coordenadas enviadas por el cliente.
+- Cadena de estados rígida para las maletas.
+- Grafana embebido con acceso anónimo Viewer.
+- Cloudflare Tunnel en lugar de IP pública o VPS.
+- PostgreSQL y PostGIS con scripts de inicialización en lugar de migraciones versionadas.
+- Redis para caché y colas sin estrategia documentada de persistencia.
+- Vistas SQL para regresión y predicción en lugar de cálculo en la aplicación.
+- Almacenamiento de actas en volumen local o MinIO.
+- Ausencia de pruebas automatizadas y de CI/CD.
+
+No critiques por preferencias personales. Fundamenta las observaciones con evidencia del repositorio.
+
+11. EVALUACIÓN DE MADUREZ DEL SISTEMA
+
+Asigna una calificación del 0 al 10 a cada dimensión:
+- Arquitectura.
+- Seguridad.
+- Calidad del código.
+- Lógica de negocio.
+- Base de datos.
+- Rendimiento.
+- Escalabilidad.
+- Mantenibilidad.
+- Cobertura de pruebas.
+- Observabilidad.
+- Preparación para producción.
+
+Justifica cada calificación. No otorgues puntuaciones elevadas sin evidencia. Si no existe información suficiente, indica "No evaluable".
+
+12. FORMATO DEL INFORME FINAL
+
+Genera un informe estructurado con las siguientes secciones:
+
+A. Resumen ejecutivo
+- Estado general del sistema.
+- Nivel de madurez.
+- Principales riesgos.
+- Preparación para producción.
+- Conclusión técnica.
+
+B. Arquitectura encontrada
+- Arquitectura real.
+- Tecnologías.
+- Componentes.
+- Dependencias.
+- Diagrama de arquitectura, si es posible.
+
+C. Hallazgos críticos
+Para cada hallazgo incluye:
+- ID.
+- Nombre.
+- Categoría.
+- Severidad: CRÍTICA, ALTA, MEDIA, BAJA o INFORMATIVA.
+- Archivo y ubicación exacta.
+- Descripción.
+- Evidencia.
+- Escenario de explotación o reproducción.
+- Impacto técnico y de negocio.
+- Probabilidad.
+- Recomendación de solución.
+
+D. Decisiones arquitectónicas cuestionadas
+Detalla las decisiones que deberían revisarse y sus alternativas.
+
+E. Vulnerabilidades de seguridad
+Incluye las vulnerabilidades verificadas y los riesgos potenciales por separado.
+
+F. Errores funcionales
+Enumera los errores encontrados y sus escenarios de reproducción.
+
+G. Casos no contemplados
+Describe los escenarios que el sistema actualmente no maneja correctamente.
+
+H. Deuda técnica
+Identifica problemas que no necesariamente generan errores hoy, pero que comprometen el futuro del sistema.
+
+I. Evaluación de madurez
+Presenta una tabla con las calificaciones justificadas.
+
+J. Plan de corrección priorizado
+Organiza las acciones en:
+- P0: Riesgos críticos que deben corregirse inmediatamente.
+- P1: Problemas de alta prioridad antes de producción.
+- P2: Mejoras importantes.
+- P3: Mejoras evolutivas.
+
+Para cada acción indica:
+- Problema.
+- Solución recomendada.
+- Archivos o módulos afectados.
+- Dependencias.
+- Complejidad estimada.
+- Riesgo de no corregirlo.
+
+K. Veredicto final
+Responde claramente:
+1. ¿El sistema está listo para producción?
+2. ¿Qué impide desplegarlo con seguridad?
+3. ¿Cuáles son los cinco riesgos más importantes?
+4. ¿Qué decisiones arquitectónicas cambiarías?
+5. ¿Qué funcionalidades necesitan pruebas adicionales?
+6. ¿Qué problemas podrían aparecer cuando aumente el número de usuarios?
+7. ¿Qué podría provocar pérdida, corrupción o exposición de información?
+8. ¿Qué debería corregirse antes de continuar desarrollando nuevas funcionalidades?
+
+13. METODOLOGÍA DE TRABAJO
+
+Trabaja por fases:
+
+FASE 1: Descubrimiento y comprensión del sistema.
+FASE 2: Análisis arquitectónico.
+FASE 3: Auditoría de seguridad.
+FASE 4: Auditoría funcional y de datos.
+FASE 5: Pruebas adversariales y escenarios extremos.
+FASE 6: Evaluación de rendimiento y escalabilidad.
+FASE 7: Cuestionamiento de decisiones técnicas.
+FASE 8: Consolidación de hallazgos e informe final.
+
+No avances suponiendo información que no hayas comprobado.
+Si necesitas información adicional, identifica exactamente qué necesitas y por qué.
+No marques como solucionado un problema que solamente hayas identificado.
+No confundas ausencia de evidencia con evidencia de ausencia.
+
+14. REGLA FINAL: INDEPENDENCIA TÉCNICA
+
+Tu responsabilidad no es validar el trabajo de los desarrolladores ni justificar las decisiones existentes. Tu responsabilidad es proteger la calidad, seguridad, integridad y sostenibilidad del sistema.
+
+Sé crítico, riguroso y objetivo.
+Prefiere encontrar diez problemas reales antes que entregar un informe positivo sin fundamento.
+Si el sistema está mal diseñado, dilo claramente.
+Si una decisión es incorrecta, explica por qué.
+Si existe una vulnerabilidad, demuestra cómo puede producirse de forma controlada.
+Si no puedes comprobar algo, indícalo expresamente.
+
+COMIENZA AHORA CON LA FASE 1. INSPECCIONA EL REPOSITORIO Y NO MODIFIQUES NINGÚN ARCHIVO.

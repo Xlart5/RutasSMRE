@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module';
 import { GpsModule } from './gps/gps.module';
@@ -10,7 +11,9 @@ import { RutasModule } from './rutas/rutas.module';
 import { PrediccionModule } from './prediccion/prediccion.module';
 import { DispositivosModule } from './dispositivos/dispositivos.module';
 import { CdlModule } from './cdl/cdl.module';
+import { NotariosModule } from './notarios/notarios.module';
 import { HealthController } from './health.controller';
+import { SecurityLogFilter } from './common/security-log.filter';
 
 @Module({
   imports: [
@@ -25,8 +28,9 @@ import { HealthController } from './health.controller';
     PrediccionModule,
     DispositivosModule,
     CdlModule,
+    NotariosModule,
   ],
   controllers: [HealthController],
-  providers: [],
+  providers: [{ provide: APP_FILTER, useClass: SecurityLogFilter }],
 })
 export class AppModule {}

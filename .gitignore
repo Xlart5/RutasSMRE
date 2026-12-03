@@ -64,6 +64,8 @@ build/
 **/linux/flutter/ephemeral/
 
 # --- Datos y artefactos locales ---
+backups/
+**/backups/
 actas_data/
 **/actas_data/
 postgres/data/

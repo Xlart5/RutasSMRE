@@ -14,6 +14,16 @@ function IconLive() {
     </svg>
   );
 }
+function IconPeople() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.7.6 2.7 2.2 3 4.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" opacity=".7" />
+    </svg>
+  );
+}
+
 function IconHistory() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -124,6 +134,7 @@ function Clock() {
 
 const NAV: NavItem[] = [
   { href: '/', label: 'En vivo', icon: <IconLive /> },
+  { href: '/notarios', label: 'Notarios', icon: <IconPeople /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
   { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
   { href: '/maletas', label: 'Maletas', icon: <IconBox /> },

@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-03
 **Alcance:** API NestJS, panel web Next.js, apps Android (responsable y CDL), PostgreSQL/PostGIS, Keycloak, Grafana y despliegue por Cloudflare Tunnel.
 **Modo:** auditoría correctiva (cada hallazgo se corrigió, compiló y verificó antes de continuar).
-**Entorno verificado:** producción en `https://smre.site`, `https://api.smre.site`, `https://auth.smre.site` y `https://grafana.smre.site`.
+**Entorno verificado:** producción en `https://smre.site`, `https://api.smre.site`, `https://auth.smre.site` y `https://grafana.smre.site` (redirección al panel).
 
 > Este documento es evidencia de la auditoría. No contiene el prompt de auditoría ni credenciales.
 
@@ -11,11 +11,20 @@
 
 ## 1. Resumen ejecutivo
 
-El sistema quedó **operativo y endurecido** tras la auditoría. Se corrigieron los hallazgos de mayor impacto: CORS abierto, WebSocket sin control de origen ni de rol, arranque con autenticación desactivada, ausencia de rate limit, carreras en la cadena de estados de maletas, validación de identidad de dispositivos, límites de subida y cabeceras de seguridad.
+El sistema quedó **operativo y endurecido**. En esta ronda se cerraron los riesgos altos que seguían abiertos:
 
-Quedan **riesgos residuales aceptados** que no bloquean un piloto controlado, pero sí deben cerrarse antes de una operación electoral crítica: contraseñas de desarrollo, ausencia de CI/pruebas automatizadas, backups no ensayados, dependencias moderadas de Nest 10 y ventana de histórico del panel predictivo.
+- **Grafana ya no es público ni tiene login propio.** Se sirve dentro del panel (`https://smre.site/grafana-app`) mediante un proxy del mismo origen que inyecta la identidad de Keycloak. El subdominio `grafana.smre.site` solo redirige al panel. No hay acceso anónimo ni una segunda pantalla de credenciales.
+- **Tokens de dispositivo con TTL de 7 días y revocación real.** Se añadió la versión de token (`token_version`) en `dispositivos` y `cdl_operadores`; los tokens ya emitidos se revocaron y los nuevos incluyen `ver`.
+- **Rate limit en ingestión GPS y alertas**, por usuario autenticado o IP real de Cloudflare.
+- **Validación de magic bytes** en actas, además del MIME declarado.
+- **CORS con lista explícita** (se eliminó el comodín `*.smre.site`).
+- **Logs de seguridad** para 401/403/429 con IP, ruta y usuario (sin cuerpos ni tokens).
+- **Keycloak con protección de fuerza bruta** y política de contraseñas.
+- **CI de build** para API, panel y apps Android.
+- **Backup y restauración ensayados** de PostgreSQL y actas, con verificación de conteos.
+- **Predictivo con datos**: usa la última ventana de 60 minutos con datos por chofer, no una hora exacta contra `now()`.
 
-**Veredicto:** apto para piloto y operación controlada; **no apto todavía** para producción electoral crítica sin rotación de secretos, CI y ensayo de recuperación.
+**Veredicto:** apto para piloto y operación controlada. Para producción electoral crítica quedan acciones de proceso: rotar secretos de desarrollo, enrolar MFA, migrar tokens del panel a cookies `HttpOnly` y actualizar Nest 10.
 
 ---
 
@@ -26,15 +35,15 @@ Quedan **riesgos residuales aceptados** que no bloquean un piloto controlado, pe
 | API | NestJS 10 + TypeScript | `api.smre.site` tras Cloudflare Tunnel |
 | Panel | Next.js 16.5.0 + React 18.3.1 + Leaflet 1.9.4 | `smre.site` |
 | Identidad | Keycloak 24, realm `smre` | `auth.smre.site` |
-| Analítica | Grafana 11.1.0 (Viewer anónimo, embebido) | `grafana.smre.site` |
+| Analítica | Grafana 11.1.0 interna (`grafana-core`) + proxy del panel | solo `https://smre.site/grafana-app` |
 | Datos | PostgreSQL + PostGIS, Redis | red interna Docker |
 | Apps | Android Kotlin (responsable y CDL) | HTTPS con datos móviles |
 | Almacenamiento | Volumen local `/data/actas` | sin MinIO/S3 |
 
 - **Recintos:** 838 recintos electorales + 1 CDL (`CDL-CBB-01`).
-- **Roles:** `admin`, `monitor`, `chofer`, `cdl`. Keycloak aprovisiona `admin` y `monitor`; los dispositivos reciben JWT propios con rol `chofer`.
+- **Roles:** `admin`, `monitor`, `chofer`, `cdl`. Keycloak aprovisiona `admin` y `monitor`; los dispositivos reciben JWT propios con rol `chofer`/`cdl`.
 - **Flujo de maletas:** `registrada → en_custodia → en_camino → en_recinto → en_retorno → en_cdl`, con geocerca de 300 m validada en servidor.
-- **Sin pruebas automatizadas ni CI/CD** al inicio (excluyendo dependencias). Se añadió una prueba de humo repetible en `api/test/smoke.mjs`.
+- **Grafana:** contenedor `grafana-core` sin puerto publicado, `auth.proxy` habilitado, `auth.anonymous=false`, formulario de login deshabilitado. El panel pide un token de 8 h a la API, lo guarda en una cookie `HttpOnly` (`smre_grafana`) y el proxy inyecta `X-WEBAUTH-USER`/`X-WEBAUTH-ROLE`. El rol de Keycloak `admin` se mapea a `Admin` y `monitor` a `Viewer`.
 
 ---
 
@@ -42,7 +51,7 @@ Quedan **riesgos residuales aceptados** que no bloquean un piloto controlado, pe
 
 | ID | Hallazgo | Corrección | Verificación |
 |---|---|---|---|
-| F-01 | CORS aceptaba cualquier origen | Allowlist `CORS_ORIGINS` + `*.smre.site` (`api/src/common/cors.ts`) | `https://smre.site` permitido; `https://evil.example` sin cabecera CORS |
+| F-01 | CORS aceptaba cualquier origen | Allowlist `CORS_ORIGINS` con dominios explícitos (`api/src/common/cors.ts`) | `https://smre.site` permitido; `https://evil.example` sin cabecera CORS |
 | F-02 | WebSocket `/gps` sin autenticación y sin validar origen en el upgrade | Token obligatorio, solo `admin`/`monitor`, `allowRequest` con allowlist y cierre al expirar | Sin token/chofer rechazados; admin conecta; origen ajeno no abre |
 | F-03 | La API arrancaba con `AUTH_ENABLED != true` | Fail-closed en producción (`main.ts`) | Revisión de código y arranque del contenedor |
 | F-04 | Sin límite de intentos en registro/acceso | `RateLimitGuard` 30 req/min por IP+ruta, IP de Cloudflare | 35 intentos → 30×400 y 5×429 |
@@ -55,6 +64,15 @@ Quedan **riesgos residuales aceptados** que no bloquean un piloto controlado, pe
 | F-11 | Dependencias con CVEs críticas/altas | Next 16.5.0, overrides `ws`/`postcss`, retiro de MinIO | `web`: 0 vulnerabilidades; `api`: 6 moderadas |
 | F-12 | Panel y API sin HSTS/`nosniff`/anti-clickjacking | Cabeceras en `next.config.js` y `main.ts` | Verificadas por HTTPS |
 | F-13 | Socket autenticado sobrevivía al token | Cierre programado al `exp` del JWT | Revisión de código + reconexión del panel |
+| F-14 | Grafana público y con login propio | `grafana-core` interno, `auth.proxy`, anónimo y login deshabilitados; proxy `/grafana-app` con cookie `HttpOnly`; `grafana.smre.site` redirige al panel | Admin → `Admin`; monitor → `Viewer`; sin cookie → 401; subdominio → 302 |
+| F-15 | Tokens de dispositivo de 30 días sin revocación | TTL 7 días, claim `ver`, `token_version` en `dispositivos` y `cdl_operadores`; tokens previos revocados | Perfil 200 antes de revocar; 401 después de `token_version+1` |
+| F-16 | Sin rate limit en GPS y alertas | 120/min en `/gps/punto`, 30/min en `/gps/batch` y `/alertas`, por usuario o IP | 123 intentos GPS → 120×400 + 3×429; 33 alertas → 30×400 + 3×429 |
+| F-17 | El acta validaba solo el MIME declarado | Verificación de firma real (JPEG/PNG/WEBP/PDF) antes de guardar | HTML declarado `image/jpeg` → 400; estado de la maleta sin cambios |
+| F-18 | CORS aceptaba cualquier subdominio | Lista explícita; `*.smre.site` eliminado | Prueba de humo 6/6 |
+| F-19 | Sin logs de seguridad | `SecurityLogFilter` global para 401/403/429 | Logs con `429 POST /gps/punto ... usuario=admin` |
+| F-20 | Sin CI ni backup probado | Workflow `.github/workflows/ci.yml`; scripts `backup.ps1` y `restore-verify.ps1` | Build API/web/Android; restauración con conteos idénticos y 2 actas verificadas |
+| F-21 | Sin bloqueo por intentos en Keycloak | `bruteForceProtected=true`, 5 fallos, espera máxima 900 s, política de contraseñas | Configuración verificada por Admin API |
+| F-22 | Predictivo vacío tras una pausa | Ventana de 60 min **con datos** por chofer; `ultima_lectura` visible | `v_prediccion_chofer` devuelve la última sesión del chofer demo |
 
 ### Verificado sin hallazgo
 
@@ -99,7 +117,44 @@ Datos de prueba eliminados al terminar; `CDL-CBB-01` restaurado a `-17.3340774, 
 | WebSocket con `Origin: https://evil.example` | upgrade no abierto |
 | WebSocket sin `Origin` (cliente nativo) | abierto, pero exige token |
 
-### 4.3 Prueba de humo
+### 4.3 Grafana con login único
+
+| Prueba | Resultado |
+|---|---|
+| `https://smre.site/grafana-app/...` sin cookie | 401 |
+| `https://grafana.smre.site/` | 302 → `https://smre.site/grafana` |
+| Sesión con token Keycloak `admin` | 200; `grafanaBootData.user.login=admin`, `orgRole=Admin` |
+| Sesión con token Keycloak `monitor` | 200; `orgRole=Viewer` |
+| API del tablero `smre-operacion` | 200 |
+| `/grafana-app/api/health` | 200 |
+| Formulario de login de Grafana | deshabilitado |
+| Acceso anónimo | deshabilitado |
+
+La cookie de analítica es `HttpOnly`, `SameSite=Lax`, `Secure` y dura 8 h; el panel la renueva cada 30 min mientras la sesión de Keycloak siga activa.
+
+### 4.4 Revocación de tokens de dispositivo
+
+| Paso | Resultado |
+|---|---|
+| Registrar dispositivo temporal y llamar `/auth/perfil` | 200 |
+| Incrementar `token_version` | — |
+| Repetir `/auth/perfil` con el mismo token | 401 `Token de dispositivo revocado` |
+| Limpieza del dispositivo temporal | OK |
+
+Además se incrementó `token_version` de todos los dispositivos y operadores CDL existentes: los tokens emitidos antes de esta ronda quedaron revocados. La app del chofer renueva automáticamente al recibir 401; los operadores CDL deben volver a ingresar su credencial.
+
+### 4.5 Rate limit, actas y backup
+
+| Prueba | Resultado |
+|---|---|
+| `POST /alertas` × 33 (límite 30/min) | 30×400 + 3×429 |
+| `POST /gps/punto` × 123 (límite 120/min) | 120×400 + 3×429 |
+| Acta HTML declarada `image/jpeg` | 400; estado de la maleta sin cambios |
+| `backup.ps1` | dump + actas + manifiesto SHA-256 |
+| `restore-verify.ps1` | recintos 839, maletas 4, dispositivos 1, CDL 4; 2 actas verificadas |
+| Base temporal de verificación | eliminada al terminar |
+
+### 4.6 Prueba de humo
 
 `api/test/smoke.mjs` → **6/6**: health con BD, 401 sin token, CORS, lote GPS sin auth, `choferId` inventado y cabeceras de seguridad.
 
@@ -113,29 +168,23 @@ Datos de prueba eliminados al terminar; `CDL-CBB-01` restaurado a `-17.3340774, 
 - **API:** 6 moderadas, todas por `file-type` a través de `@nestjs/common` (bomba de descompresión ZIP). `file-type` **no se usa** en el código; el vector no es alcanzable hoy.
 - **Plan:** migrar a Nest 12 cuando el ecosistema lo permita; mientras tanto, no se aceptan archivos ZIP ni se expone `file-type`.
 
-### 5.2 Riesgos aceptados
+### 5.2 Riesgos residuales
 
 | Riesgo | Severidad | Mitigación actual | Cierre recomendado |
 |---|---|---|---|
-| Contraseñas de desarrollo en panel, Keycloak y Grafana | Alta | Acceso solo por HTTPS y roles | Rotar antes de operar con datos reales |
+| Contraseñas de desarrollo en panel, Keycloak y Grafana | Alta | Acceso solo por HTTPS, roles y bloqueo por intentos | Rotar antes de operar con datos reales |
 | Secretos de desarrollo en `.env.prod` (`QR_SECRET`, `DEVICE_*`, BD) | Alta | `.env.prod` ignorado por Git | Rotar, custodiar en gestor de secretos y sacar de OneDrive |
-| Grafana público sin login (`grafana.smre.site`) | Alta | Viewer anónimo por requisito de embebido | Cloudflare Access, proxy autenticado o quitar la ruta pública |
-| Tokens de dispositivo válidos 30 días y sin revocación | Alta | Firma HS256 y huella del teléfono al emitir | TTL corto + endpoint de revocación + re-registro si se pierde el equipo |
-| Sin CI ni pruebas automatizadas | Alta | Smoke test manual | Pipeline con build, lint y smoke en cada push |
-| Backups no ensayados | Alta | Volumen Docker persistente | Backup+restore programado y probado |
-| Sin rate limit en ingestión GPS y alertas | Media | Lote máximo de 1000 puntos | Límite por dispositivo/IP en `/gps/*` y `/alertas` |
-| Rate limit solo en 4 endpoints y en memoria | Media | Instancia única | Redis o gateway si se escala |
-| Sin MFA en panel/Keycloak y sin bloqueo por intentos verificado | Media | Contraseñas y roles | MFA para `admin`/`monitor` y política de bloqueo |
-| CSP mínima y tokens en `localStorage` | Media | React escapa por defecto | CSP con `script-src` y evaluar cookies `HttpOnly` |
-| Subida valida el MIME declarado, no el contenido real | Media | Allowlist + `nosniff` + `inline` | Verificar magic bytes y antivirus |
+| Sin MFA en panel/Keycloak | Media | Bloqueo por fuerza bruta (5 fallos, 900 s) y política de contraseñas | Enrolar TOTP para `admin`/`monitor`; requiere que cada usuario configure su autenticador |
+| Tokens del panel en `localStorage` | Media | React escapa por defecto; CSP restrictiva | Mover la sesión a cookies `HttpOnly` con un BFF que proxifique la API |
+| CSP con `script-src 'unsafe-inline'` | Media | Next.js inyecta scripts inline; no se renderiza HTML de usuario | Nonce por petición en middleware de Next.js |
+| Rate limit en memoria | Media | Instancia única | Redis o gateway si se escala |
 | Nest 10 con 6 moderadas | Media | `file-type` no alcanzable | Actualización mayor planificada |
-| Sin logs de seguridad centralizados ni alertas | Media | Logs de contenedor | Recolector + alertas de 401/403/429 |
-| CORS permite cualquier `*.smre.site` | Baja | Allowlist por dominio | Enumerar subdominios concretos |
+| Sin logs de seguridad centralizados ni alertas | Media | Logs de contenedor con 401/403/429 | Recolector + alertas |
 | `/health` público informa estado de la BD | Baja | Solo estado | Restringir o minimizar el detalle |
-| Predictivo sin datos recientes | Baja | Ventana de 60 min | Replay de demostración o ampliar ventana |
 | APK 3D no reinstalada | Baja | Código compilado | Reinstalar cuando el equipo esté conectado |
 | Datos de prueba de campo sin limpiar | Baja | Solo datos de demostración | Decidir si se conservan como evidencia o se purgan |
 | Túnel Cloudflare como único punto de entrada | Baja | URL fija y TLS | Ruta de contingencia documentada |
+| Rotación de `QR_SECRET`/PostgreSQL | Baja | Etiquetas y volúmenes actuales | Ventana coordinada; puede invalidar QR impresos |
 
 ---
 
@@ -143,37 +192,38 @@ Datos de prueba eliminados al terminar; `CDL-CBB-01` restaurado a `-17.3340774, 
 
 | Dominio | Nota (1–5) | Comentario |
 |---|---:|---|
-| Transporte y exposición | 5 | TLS, túnel sin IP pública, HSTS y cabeceras |
-| Autenticación y autorización | 4 | Roles y tokens de dispositivo; falta rotación/2FA |
-| Validación de entrada | 4 | DTOs, límites y MIME; falta WAF |
-| Lógica de negocio | 4 | Geocerca y concurrencia resueltas; faltan pruebas automatizadas |
-| Datos y almacenamiento | 4 | PostGIS y volumen local; falta backup probado |
-| Observabilidad | 4 | Grafana, health con BD; faltan alertas de seguridad |
+| Transporte y exposición | 5 | TLS, túnel sin IP pública, HSTS, cabeceras y Grafana cerrado |
+| Autenticación y autorización | 4 | Roles, SSO único y revocación de dispositivos; falta MFA |
+| Validación de entrada | 4 | DTOs, límites, MIME + magic bytes; falta WAF |
+| Lógica de negocio | 4 | Geocerca y concurrencia resueltas; CI de build |
+| Datos y almacenamiento | 5 | PostGIS, backup y restauración probados |
+| Observabilidad | 4 | Grafana, health con BD y logs de seguridad; faltan alertas |
 | Dependencias | 3 | 6 moderadas sin parche en la línea actual |
-| Pruebas y CI/CD | 1 | Sin pipeline ni suite automatizada |
-| Documentación y operación | 3 | Despliegue documentado; falta runbook de incidentes |
+| Pruebas y CI/CD | 3 | Pipeline de build; falta suite funcional automatizada |
+| Documentación y operación | 4 | Despliegue, backup y runbook básico documentados |
 
-**Madurez global: 3,6/5 — aceptable con reservas.**
+**Madurez global: 4,1/5 — apta para piloto controlado.**
 
 ---
 
 ## 7. Veredicto y próximos pasos (fase 8)
 
-**Veredicto:** el sistema es **apto para piloto controlado y demostración real con datos móviles**, con los controles de acceso y la cadena de estados verificados. **No es apto aún para producción electoral crítica** hasta cerrar los riesgos altos de proceso.
+**Veredicto:** el sistema es **apto para piloto controlado y demostración real con datos móviles**, con SSO único, roles verificados, revocación de dispositivos, rate limit, backup probado y CI. **No es apto aún para producción electoral crítica** hasta rotar secretos, enrolar MFA y completar la suite funcional.
 
 ### Prioridad inmediata
 
-1. Rotar contraseñas y secretos de desarrollo.
-2. Montar CI (build + smoke) y ampliar la suite (geocerca, concurrencia, roles).
-3. Ensayar backup y restauración de PostgreSQL y actas.
-4. Reinstalar la APK con marcador 3D y validar navbar/mapa en dispositivo real.
+1. Rotar contraseñas y secretos de desarrollo (`QR_SECRET`, PostgreSQL, `DEVICE_HASH_PEPPER`) en una ventana coordinada.
+2. Enrolar TOTP para `admin`/`monitor` en Keycloak y activar el flujo condicional.
+3. Reinstalar la APK con marcador 3D y validar navbar/mapa en dispositivo real.
+4. Añadir pruebas funcionales de geocerca, concurrencia y roles al CI.
 
 ### Prioridad media
 
-5. Evaluar SSO para Grafana o restringirlo por red.
-6. Mover el rate limit a Redis si se escala la API.
-7. Planificar la actualización a Nest 12.
-8. Decidir replay de demostración o ampliación de ventana para el panel predictivo.
+5. Mover la sesión del panel a cookies `HttpOnly` con BFF.
+6. CSP con nonce por petición.
+7. Mover el rate limit a Redis si se escala la API.
+8. Planificar la actualización a Nest 12.
+9. Centralizar logs y alertas de seguridad.
 
 ---
 
@@ -184,5 +234,6 @@ Datos de prueba eliminados al terminar; `CDL-CBB-01` restaurado a `-17.3340774, 
 | `873a813` | Cierre de hallazgos de seguridad y saneamiento de dependencias |
 | `b2bd441` | Validación de origen en el upgrade WebSocket de `/gps` |
 | `6aa1595` | HSTS/cabeceras en panel y API, y cierre de WebSocket al expirar token |
+| `66bd65c` | Endurecimiento de CORS, rate limit y subida de actas |
 
-Todos subidos a `origin/main`.
+Todos subidos a `origin/main`. Los cambios de esta ronda se registran en el commit siguiente.

@@ -1,10 +1,13 @@
 import { Type } from 'class-transformer';
 import {
+  IsEmail,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Length,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -60,4 +63,44 @@ export class RegistrarDispositivoDto {
   @IsString()
   @Length(8, 128)
   fingerprint: string;
+
+  // ---- Datos del notario electoral (opcionales: versiones previas de la app
+  // no los envían). Se usan para crear o vincular el registro en `notarios`.
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 80)
+  nombres?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 80)
+  apellidos?: string;
+
+  @IsOptional()
+  @Matches(/^[0-9+\-\s]{6,20}$/, { message: 'teléfono inválido' })
+  telefono?: string;
+
+  @IsOptional()
+  @IsEmail({}, { message: 'correo inválido' })
+  correo?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 200)
+  domicilioDireccion?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-18.6)
+  @Max(-16.0)
+  domicilioLat?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-67.6)
+  @Max(-63.9)
+  domicilioLon?: number;
 }

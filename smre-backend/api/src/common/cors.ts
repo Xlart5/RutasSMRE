@@ -18,6 +18,7 @@ export function origenesPermitidos(): string[] {
         'http://localhost:3001',
         'http://127.0.0.1:3000',
         'https://smre.site',
+        'https://www.smre.site',
       ];
 
   return Array.from(new Set(base));
@@ -27,12 +28,7 @@ export function origenPermitido(origin?: string): boolean {
   // Sin Origin: apps nativas, curl o llamadas servidor a servidor.
   if (!origin) return true;
 
-  if (origenesPermitidos().includes(origin)) return true;
-
-  try {
-    const host = new URL(origin).hostname;
-    return host === 'smre.site' || host.endsWith('.smre.site');
-  } catch {
-    return false;
-  }
+  // Lista explícita: ya no se acepta cualquier subdominio *.smre.site.
+  // Si se añade otro panel/subdominio, declararlo en CORS_ORIGINS.
+  return origenesPermitidos().includes(origin);
 }

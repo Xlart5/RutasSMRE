@@ -47,7 +47,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (this.dispositivo.esTokenDispositivo(token)) {
-      req.user = this.dispositivo.verificar(token);
+      req.user = await this.dispositivo.verificar(token);
       return true;
     }
 

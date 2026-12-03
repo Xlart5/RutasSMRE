@@ -1,8 +1,12 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Controller, Get, Post, Req } from '@nestjs/common';
 import { Public } from './public.decorator';
+import { Roles } from './roles.decorator';
+import { GrafanaTokenService } from './grafana-token.service';
 
 @Controller('auth')
 export class AuthController {
+  constructor(private readonly grafana: GrafanaTokenService) {}
+
   /** Configuración pública del cliente OIDC para el panel web. */
   @Public()
   @Get('config')
@@ -32,7 +36,7 @@ export class AuthController {
       puerto: 3000,
       modo: esPrivada ? 'lan' : 'remoto',
       aviso: esPrivada
-        ? 'URL de red local: el celular solo conecta mientras esté en la misma Wi-Fi. Para otros municipios configure una URL pública (VPN o dominio con HTTPS) en MOBILE_API_URL.'
+        ? 'URL de red local: el celular solo conecta mientras está en la misma Wi-Fi. Para otros municipios configure una URL pública (VPN o dominio con HTTPS) en MOBILE_API_URL.'
         : 'URL pública: el celular puede conectar fuera de la red local siempre que tenga internet.',
       actualizadoEn: new Date().toISOString(),
     };
@@ -49,5 +53,22 @@ export class AuthController {
       roles: claims.realm_access?.roles ?? [],
       expira: claims.exp,
     };
+  }
+
+  /**
+   * Emite la sesión del proxy de Grafana. Solo el panel (admin/monitor) puede
+   * pedirla, y el token resultante no sirve para llamar a la API.
+   */
+  @Roles('admin', 'monitor')
+  @Post('grafana-token')
+  grafanaToken(@Req() req: any) {
+    const claims = req.user ?? {};
+    return this.grafana.emitir({
+      sub: claims.sub,
+      preferred_username:
+        claims.preferred_username || claims.email || claims.sub,
+      name: claims.name,
+      realm_access: { roles: claims.realm_access?.roles ?? [] },
+    });
   }
 }

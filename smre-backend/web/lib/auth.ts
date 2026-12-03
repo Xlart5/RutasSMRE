@@ -136,6 +136,7 @@ async function canjearCodigo(): Promise<{
     if (tok.id_token) localStorage.setItem(ID_TOKEN_KEY, tok.id_token);
     if (tok.refresh_token) localStorage.setItem(REFRESH_KEY, tok.refresh_token);
     sessionStorage.removeItem(VERIFIER_KEY);
+    await guardarSesionGrafana();
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message || 'Error de red al canjear el código' };
@@ -148,6 +149,72 @@ export function token(): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Crea/renueva la cookie HttpOnly que usa el proxy de Grafana. No cambia el
+ * login del panel: reutiliza el mismo access token de Keycloak.
+ */
+export async function guardarSesionGrafana(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const t = token();
+  if (!t) return;
+  try {
+    await fetch('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: t }),
+    });
+  } catch {
+    /* la analítica mostrará su propio aviso si no hay sesión */
+  }
+}
+
+/** Renueva el access token con el refresh token antes de que caduque. */
+export async function refrescarToken(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  let refresh: string | null = null;
+  try {
+    refresh = localStorage.getItem(REFRESH_KEY);
+  } catch {
+    return false;
+  }
+  if (!refresh) return false;
+
+  const cfg = await getAuthConfig();
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    client_id: cfg.clientId,
+    refresh_token: refresh,
+  });
+
+  try {
+    const r = await fetch(
+      `${cfg.url}/realms/${cfg.realm}/protocol/openid-connect/token`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+      },
+    );
+    if (!r.ok) return false;
+    const tok = await r.json();
+    if (!tok.access_token) return false;
+    localStorage.setItem(TOKEN_KEY, tok.access_token);
+    if (tok.id_token) localStorage.setItem(ID_TOKEN_KEY, tok.id_token);
+    if (tok.refresh_token) localStorage.setItem(REFRESH_KEY, tok.refresh_token);
+    await guardarSesionGrafana();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Indica si el access token caduca dentro del margen indicado. */
+export function tokenExpiraPronto(margenMs = 60_000): boolean {
+  const c = claims();
+  if (!c?.exp) return false;
+  return c.exp * 1000 - Date.now() < margenMs;
 }
 
 /** Decodifica las claims del access token (sin validar firma: la valida la API). */
@@ -173,6 +240,12 @@ export function cerrarSesion(): void {
     sessionStorage.removeItem(VERIFIER_KEY);
   } catch {
     /* noop */
+  }
+  if (typeof window !== 'undefined') {
+    // Borra la cookie de la analítica; keepalive evita perderla al navegar.
+    void fetch('/api/session', { method: 'DELETE', keepalive: true }).catch(
+      () => undefined,
+    );
   }
 }
 

@@ -1,19 +1,22 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { DatabaseService } from '../database/database.service';
 
 export const EMISOR_DISPOSITIVO = 'smre-dispositivo';
-export const DURACION_TOKEN_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
+export const AUDIENCIA_DISPOSITIVO = 'smre-api';
+export const DURACION_TOKEN_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
 
 /**
  * Tokens de dispositivo (app móvil del chofer).
  *
  * La app no usa Keycloak: se identifica con su IMEI. El backend emite un JWT
- * HS256 firmado con DEVICE_JWT_SECRET, ligado al IMEI y a la huella del
- * teléfono. El guard global acepta tanto tokens de Keycloak (panel web) como
- * tokens de dispositivo (app móvil).
+ * HS256 firmado con DEVICE_JWT_SECRET, ligado al IMEI, a la huella del teléfono
+ * y a una versión que el administrador puede incrementar para revocarlo.
  */
 @Injectable()
 export class DispositivoTokenService {
+  constructor(private readonly db: DatabaseService) {}
+
   private get secreto(): string {
     const valor = process.env.DEVICE_JWT_SECRET;
     if (!valor) {
@@ -76,7 +79,7 @@ export class DispositivoTokenService {
       JSON.stringify({
         ...claims,
         iss: EMISOR_DISPOSITIVO,
-        aud: 'smre-api',
+        aud: AUDIENCIA_DISPOSITIVO,
         tipo: 'dispositivo',
         iat: Math.floor(ahora / 1000),
         exp: Math.floor(expiraEn / 1000),
@@ -88,7 +91,7 @@ export class DispositivoTokenService {
     };
   }
 
-  verificar(token: string): any {
+  async verificar(token: string): Promise<any> {
     const partes = token.split('.');
     if (partes.length !== 3) {
       throw new UnauthorizedException('Token de dispositivo mal formado');
@@ -113,9 +116,28 @@ export class DispositivoTokenService {
     if (payload.iss !== EMISOR_DISPOSITIVO) {
       throw new UnauthorizedException('Emisor de token no válido');
     }
+    if (payload.aud !== AUDIENCIA_DISPOSITIVO) {
+      throw new UnauthorizedException('Audiencia de token no válida');
+    }
     if (!payload.exp || payload.exp * 1000 <= Date.now()) {
       throw new UnauthorizedException('Token de dispositivo expirado');
     }
+
+    // La versión permite revocar todos los tokens de un teléfono perdido sin
+    // esperar a que caduquen. Los operadores CDL viven en otra tabla.
+    const esCdl =
+      payload.tipoDispositivo === 'cdl' || payload.rol === 'cdl';
+    const consulta = esCdl
+      ? 'SELECT token_version, activo FROM cdl_operadores WHERE id = $1'
+      : 'SELECT token_version, TRUE AS activo FROM dispositivos WHERE chofer_id = $1';
+    const r = await this.db.pool.query(consulta, [payload.sub]);
+    if (!r.rowCount || r.rows[0].activo === false) {
+      throw new UnauthorizedException('Dispositivo no registrado o inactivo');
+    }
+    if (Number(payload.ver ?? 0) !== Number(r.rows[0].token_version)) {
+      throw new UnauthorizedException('Token de dispositivo revocado');
+    }
+
     return payload;
   }
 }

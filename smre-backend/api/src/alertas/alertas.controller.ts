@@ -1,5 +1,6 @@
-import { Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator';
+import { RateLimit, RateLimitGuard } from '../auth/rate-limit.guard';
 import { AlertasService } from './alertas.service';
 import { CrearAlertaDto } from './dto/crear-alerta.dto';
 
@@ -15,6 +16,8 @@ export class AlertasController {
 
   /** SOS u observación enviada desde la app del chofer. */
   @Roles('chofer', 'monitor', 'admin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(30)
   @Post()
   async crear(@Body() dto: CrearAlertaDto, @Req() req: any) {
     if (req?.user?.tipo === 'dispositivo' && req.user.sub !== dto.choferId) {

@@ -55,6 +55,8 @@ data class TokenDispositivo(
     val code: Int = 0,
     val mensaje: String? = null,
     val sinSoporte: Boolean = false,
+    /** Aviso del servidor cuando el CI no pudo vincularse a este teléfono. */
+    val avisoNotario: String? = null,
 )
 
 /**
@@ -130,6 +132,18 @@ class SmreApi(private val store: RegistroStore) {
             put("carnet", reg.carnet)
             put("choferId", reg.choferId)
             put("fingerprint", reg.fingerprint)
+            // Datos del notario electoral (el servidor crea o vincula su ficha por CI).
+            if (reg.nombres.isNotBlank()) put("nombres", reg.nombres)
+            if (reg.apellidos.isNotBlank()) put("apellidos", reg.apellidos)
+            if (reg.telefono.isNotBlank()) put("telefono", reg.telefono)
+            if (reg.correo.isNotBlank()) put("correo", reg.correo)
+            if (reg.domicilioDireccion.isNotBlank()) put("domicilioDireccion", reg.domicilioDireccion)
+            val lat = reg.domicilioLat
+            val lon = reg.domicilioLon
+            if (lat != null && lon != null) {
+                put("domicilioLat", lat)
+                put("domicilioLon", lon)
+            }
         }
         return parseToken(postJson("/dispositivos/registrar", body, auth = false))
     }
@@ -147,11 +161,17 @@ class SmreApi(private val store: RegistroStore) {
             val j = r.json()
             val token = j?.optString("token")?.takeIf { it.isNotBlank() }
             if (token != null) {
+                val notario = j?.optJSONObject("notario")
+                val aviso = notario
+                    ?.takeIf { !it.optBoolean("vinculado", true) }
+                    ?.optString("mensaje")
+                    ?.takeIf { it.isNotBlank() }
                 return TokenDispositivo(
                     ok = true,
                     token = token,
                     expiraEn = j?.optLong("expiraEn", 0L) ?: 0L,
                     code = r.code,
+                    avisoNotario = aviso,
                 )
             }
             return TokenDispositivo(false, code = r.code, mensaje = "Respuesta sin token")

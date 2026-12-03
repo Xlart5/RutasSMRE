@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import smre.chofer.BuildConfig
 import smre.chofer.data.AlertaLocal
+import smre.chofer.data.Catalogos
 import smre.chofer.data.Lugar
 import smre.chofer.data.Punto
 import smre.chofer.data.Registro
@@ -158,27 +159,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ registro
 
     fun registrar(
-        nombre: String,
-        cargo: String,
+        nombres: String,
+        apellidos: String,
         circunscripcion: Int,
         municipio: String,
         provincia: String,
         carnet: String,
+        telefono: String,
+        correo: String,
+        domicilioDireccion: String,
+        domicilioLat: Double?,
+        domicilioLon: Double?,
     ) {
         if (registroUi.value.guardando) return
-        val nom = nombre.trim()
-        val ci = carnet.trim()
+        val nom = "${nombres.trim()} ${apellidos.trim()}".trim()
+        val ci = carnet.trim().uppercase()
+        val cargo = Catalogos.CARGO_NOTARIO
 
-        if (nom.length < 3) {
-            registroUi.value = RegistroUiState(error = "Escriba el nombre completo del responsable.")
+        if (nombres.trim().length < 2 || nom.length < 3) {
+            registroUi.value = RegistroUiState(error = "Escriba sus nombres y apellidos.")
             return
         }
         if (ci.length < 4) {
             registroUi.value = RegistroUiState(error = "Escriba el carnet de identidad.")
             return
         }
-        if (cargo.isBlank()) {
-            registroUi.value = RegistroUiState(error = "Seleccione el cargo.")
+        if (domicilioLat == null || domicilioLon == null) {
+            registroUi.value = RegistroUiState(error = "Marque la ubicación de su domicilio.")
             return
         }
         if (circunscripcion <= 0 || municipio.isBlank()) {
@@ -211,6 +218,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 choferId = DeviceIdentity.choferId(id),
                 fingerprint = info.fingerprint,
                 creadoEn = System.currentTimeMillis(),
+                nombres = nombres.trim(),
+                apellidos = apellidos.trim(),
+                telefono = telefono.trim(),
+                correo = correo.trim(),
+                domicilioDireccion = domicilioDireccion.trim(),
+                domicilioLat = domicilioLat,
+                domicilioLon = domicilioLon,
             )
 
             when (val r = repo.registrar(reg)) {
@@ -218,6 +232,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     store.guardarRegistro(reg, servidorOk = true)
                     registroUi.value = RegistroUiState()
                     mensajes.tryEmit("Dispositivo registrado y validado con el TED.")
+                    cargarDatos()
+                    SyncScheduler.ahora(ctx)
+                }
+                is RegistroResultado.OkConAviso -> {
+                    store.guardarRegistro(reg, servidorOk = true)
+                    registroUi.value = RegistroUiState()
+                    mensajes.tryEmit(r.aviso)
                     cargarDatos()
                     SyncScheduler.ahora(ctx)
                 }

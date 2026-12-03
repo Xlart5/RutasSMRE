@@ -40,6 +40,8 @@
 }
 
 # ------------------------------------------------------------------ Grafana
+# La analítica vive dentro del panel (login único de Keycloak). El subdominio
+# histórico solo redirige para no exponer un segundo acceso.
 {$GRAFANA_HOST} {
-	reverse_proxy grafana:3000
+	redir https://{$WEB_HOST}/grafana 302
 }

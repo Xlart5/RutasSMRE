@@ -1,6 +1,9 @@
 package smre.chofer.data
 
-/** Registro único del responsable del dispositivo. */
+/**
+ * Registro único del notario electoral dueño del dispositivo. `choferId` es el
+ * identificador histórico del móvil (igual a notarios.chofer_id en el servidor).
+ */
 data class Registro(
     val imei: String,
     val imeiFuente: String,
@@ -14,6 +17,13 @@ data class Registro(
     val fingerprint: String,
     val creadoEn: Long,
     val servidorOk: Boolean = false,
+    val nombres: String = "",
+    val apellidos: String = "",
+    val telefono: String = "",
+    val correo: String = "",
+    val domicilioDireccion: String = "",
+    val domicilioLat: Double? = null,
+    val domicilioLon: Double? = null,
 )
 
 /** Punto GPS capturado y guardado en la cola local (offline-first). */
@@ -111,6 +121,9 @@ data class Stats(
 )
 
 object Catalogos {
+    /** Cargo fijo: la app la usan los notarios electorales. */
+    const val CARGO_NOTARIO = "Notario electoral"
+
     val cargos = listOf(
         "Chofer",
         "Supervisor de ruta",

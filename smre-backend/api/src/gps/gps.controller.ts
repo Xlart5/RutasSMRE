@@ -9,8 +9,10 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator';
+import { RateLimit, RateLimitGuard } from '../auth/rate-limit.guard';
 import { GpsService } from './gps.service';
 import { PuntoGpsDto } from './dto/punto-gps.dto';
 import { PuntoGpsBatchDto } from './dto/punto-gps-batch.dto';
@@ -45,6 +47,8 @@ export class GpsController {
 
   /** Recibe un punto GPS individual (tiempo real) */
   @Roles('chofer', 'admin', 'monitor')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(120)
   @Post('punto')
   async punto(@Body() dto: PuntoGpsDto, @Req() req: any) {
     this.validarChofer(req, dto.choferId);
@@ -53,6 +57,8 @@ export class GpsController {
 
   /** Recibe un lote de puntos acumulados offline */
   @Roles('chofer', 'admin', 'monitor')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(30)
   @Post('batch')
   async batch(@Body() dto: PuntoGpsBatchDto, @Req() req: any) {
     for (const punto of dto.puntos) {

@@ -22,6 +22,8 @@ import java.util.UUID
 
 sealed interface RegistroResultado {
     data object Ok : RegistroResultado
+    /** Dispositivo registrado, pero el CI ya pertenece a otro teléfono. */
+    data class OkConAviso(val aviso: String) : RegistroResultado
     data class Offline(val mensaje: String) : RegistroResultado
     data class Bloqueado(val mensaje: String) : RegistroResultado
     data class Error(val mensaje: String) : RegistroResultado
@@ -58,7 +60,8 @@ class SmreRepository(
         val intento = api.registrarDispositivo(reg)
         if (intento.ok && intento.token != null) {
             store.guardarToken(intento.token, intento.expiraEn)
-            return RegistroResultado.Ok
+            return intento.avisoNotario?.let { RegistroResultado.OkConAviso(it) }
+                ?: RegistroResultado.Ok
         }
 
         // El IMEI ya existe: solo el mismo teléfono puede recuperar el acceso.

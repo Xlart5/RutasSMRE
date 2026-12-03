@@ -70,9 +70,16 @@ SELECT
     regr_r2(velocidad_kmh, t_minutos)        AS vel_r2,
 
     MAX(timestamp_evento) AS ultima_lectura
-FROM v_recorrido_metricas
-WHERE timestamp_evento >= now() - interval '60 minutes'
-GROUP BY chofer_id, ruta_id;
+FROM v_recorrido_metricas r
+WHERE r.timestamp_evento >= (
+    -- Última ventana de 60 minutos CON DATOS de ese chofer. Si el equipo
+    -- estuvo sin señal, el tablero muestra su última sesión en vez de quedar
+    -- vacío por comparar contra now(). `ultima_lectura` revela la antigüedad.
+    SELECT MAX(p2.timestamp_evento) - interval '60 minutes'
+    FROM puntos_gps p2
+    WHERE p2.chofer_id = r.chofer_id
+)
+GROUP BY r.chofer_id, r.ruta_id;
 
 COMMENT ON VIEW v_regresion_lineal_smre IS
     'Parámetros MCO (beta0, beta1, R²) por chofer/ruta para ETA, batería y tendencia de velocidad';

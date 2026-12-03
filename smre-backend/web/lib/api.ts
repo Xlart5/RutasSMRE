@@ -1,21 +1,38 @@
-import { cerrarSesion, token } from './auth';
+import {
+  cerrarSesion,
+  refrescarToken,
+  token,
+  tokenExpiraPronto,
+} from './auth';
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 /**
- * fetch autenticado: agrega el Bearer token y, ante un 401, cierra la sesión
- * y redirige al login.
+ * fetch autenticado: agrega el Bearer token, lo renueva si está por caducar y,
+ * ante un 401, reintenta una vez. Si la renovación falla, cierra la sesión.
  */
 export async function apiFetch(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  const headers = new Headers(init.headers);
-  const t = token();
-  if (t) headers.set('Authorization', `Bearer ${t}`);
+  if (typeof window !== 'undefined' && tokenExpiraPronto()) {
+    await refrescarToken();
+  }
 
-  const resp = await fetch(`${API_URL}${path}`, { ...init, headers });
+  const ejecutar = async (): Promise<Response> => {
+    const headers = new Headers(init.headers);
+    const t = token();
+    if (t) headers.set('Authorization', `Bearer ${t}`);
+    return fetch(`${API_URL}${path}`, { ...init, headers });
+  };
+
+  let resp = await ejecutar();
+
+  if (resp.status === 401 && typeof window !== 'undefined') {
+    const renovado = await refrescarToken();
+    if (renovado) resp = await ejecutar();
+  }
 
   if (resp.status === 401 && typeof window !== 'undefined') {
     cerrarSesion();

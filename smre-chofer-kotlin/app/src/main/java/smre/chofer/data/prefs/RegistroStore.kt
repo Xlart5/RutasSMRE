@@ -2,6 +2,7 @@ package smre.chofer.data.prefs
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -38,6 +39,13 @@ class RegistroStore(private val context: Context) {
         val tokenExpira = longPreferencesKey("token_expira")
         val servidor = stringPreferencesKey("servidor")
         val registroPendiente = booleanPreferencesKey("registro_pendiente")
+        val nombres = stringPreferencesKey("nombres")
+        val apellidos = stringPreferencesKey("apellidos")
+        val telefono = stringPreferencesKey("telefono")
+        val correo = stringPreferencesKey("correo")
+        val domicilioDireccion = stringPreferencesKey("domicilio_direccion")
+        val domicilioLat = doublePreferencesKey("domicilio_lat")
+        val domicilioLon = doublePreferencesKey("domicilio_lon")
     }
 
     val registro: Flow<Registro?> = context.smreDataStore.data.map { p ->
@@ -55,6 +63,13 @@ class RegistroStore(private val context: Context) {
             fingerprint = p[K.fingerprint] ?: "",
             creadoEn = p[K.creadoEn] ?: 0L,
             servidorOk = p[K.servidorOk] ?: false,
+            nombres = p[K.nombres] ?: "",
+            apellidos = p[K.apellidos] ?: "",
+            telefono = p[K.telefono] ?: "",
+            correo = p[K.correo] ?: "",
+            domicilioDireccion = p[K.domicilioDireccion] ?: "",
+            domicilioLat = p[K.domicilioLat],
+            domicilioLon = p[K.domicilioLon],
         )
     }
 
@@ -83,6 +98,20 @@ class RegistroStore(private val context: Context) {
             p[K.creadoEn] = registro.creadoEn
             p[K.servidorOk] = servidorOk
             p[K.registroPendiente] = !servidorOk
+            p[K.nombres] = registro.nombres
+            p[K.apellidos] = registro.apellidos
+            p[K.telefono] = registro.telefono
+            p[K.correo] = registro.correo
+            p[K.domicilioDireccion] = registro.domicilioDireccion
+            val lat = registro.domicilioLat
+            val lon = registro.domicilioLon
+            if (lat != null && lon != null) {
+                p[K.domicilioLat] = lat
+                p[K.domicilioLon] = lon
+            } else {
+                p.remove(K.domicilioLat)
+                p.remove(K.domicilioLon)
+            }
         }
     }
 

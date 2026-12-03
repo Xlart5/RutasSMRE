@@ -10,6 +10,7 @@ import {
 import { createHash } from 'crypto';
 import { DatabaseService } from '../database/database.service';
 import { DispositivoTokenService } from '../auth/dispositivo-token.service';
+import { NotariosService } from '../notarios/notarios.service';
 import { AccesoDispositivoDto } from './dto/acceso-dispositivo.dto';
 import { RegistrarDispositivoDto } from './dto/registrar-dispositivo.dto';
 
@@ -28,6 +29,7 @@ type FilaDispositivo = {
   recinto: string | null;
   imei_fuente: string | null;
   creado_en: Date;
+  token_version: number;
 };
 
 /**
@@ -44,6 +46,7 @@ export class DispositivosService implements OnModuleInit {
   constructor(
     private readonly db: DatabaseService,
     private readonly tokens: DispositivoTokenService,
+    private readonly notarios: NotariosService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -71,6 +74,10 @@ export class DispositivosService implements OnModuleInit {
       // Los despliegues existentes no tenían carnet: se agrega sin borrar datos.
       await this.db.pool.query(
         `ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS carnet TEXT`,
+      );
+      // Versión del token: incrementarla revoca los tokens ya emitidos.
+      await this.db.pool.query(
+        `ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0`,
       );
       await this.db.pool.query(
         `CREATE INDEX IF NOT EXISTS idx_dispositivos_chofer ON dispositivos (chofer_id)`,
@@ -150,6 +157,7 @@ export class DispositivosService implements OnModuleInit {
       provincia: fila.provincia,
       recinto: fila.recinto,
       imeiUltimos: fila.imei_ultimos,
+      ver: Number(fila.token_version ?? 0),
     });
     return { token, expiraEn, dispositivo: this.resumen(fila) };
   }
@@ -168,6 +176,29 @@ export class DispositivosService implements OnModuleInit {
    * rechaza: el IMEI está vinculado a otro teléfono.
    */
   async registrar(dto: RegistrarDispositivoDto) {
+    const resultado = await this.registrarDispositivo(dto);
+    const d = resultado.dispositivo;
+    // El móvil pertenece a un notario electoral: se crea o vincula por CI.
+    const notario = await this.notarios.vincularDesdeDispositivo({
+      id: d.id,
+      choferId: d.choferId,
+      carnet: d.carnet,
+      nombre: d.nombre,
+      circunscripcion: d.circunscripcion,
+      municipio: d.municipio,
+      provincia: d.provincia,
+      nombres: dto.nombres,
+      apellidos: dto.apellidos,
+      telefono: dto.telefono,
+      correo: dto.correo,
+      domicilioDireccion: dto.domicilioDireccion,
+      domicilioLat: dto.domicilioLat,
+      domicilioLon: dto.domicilioLon,
+    });
+    return { ...resultado, notario };
+  }
+
+  private async registrarDispositivo(dto: RegistrarDispositivoDto) {
     const imei = dto.imei.trim();
     const choferEsperado = this.uuidChofer(imei);
     if (String(dto.choferId).toLowerCase() !== choferEsperado) {

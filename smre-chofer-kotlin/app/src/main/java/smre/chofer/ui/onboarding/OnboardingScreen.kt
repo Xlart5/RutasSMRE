@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -29,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +41,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import smre.chofer.data.Catalogos
+import android.Manifest
+import android.util.Patterns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import smre.chofer.location.LocationUtils
 import smre.chofer.data.geo.CochabambaGeo
 import smre.chofer.ui.AppViewModel
 import smre.chofer.ui.components.Aviso
@@ -55,19 +64,30 @@ import smre.chofer.ui.theme.Muted
 import smre.chofer.ui.theme.Navy
 import smre.chofer.ui.theme.NavyLight
 
+/** Límites aproximados del departamento (iguales a los que valida la API). */
+private fun dentroDeCochabamba(lat: Double, lon: Double) =
+    lat in -18.6..-16.0 && lon in -67.6..-63.9
+
+private val TELEFONO = Regex("^[0-9+\\-\\s]{6,20}$")
+
 /**
- * Alta del responsable. El identificador único del dispositivo se obtiene del
- * sistema en segundo plano (AppViewModel), no se muestra ni se puede editar:
- * el chofer solo completa sus datos y su territorio.
+ * Alta del notario electoral. El identificador único del dispositivo se obtiene
+ * del sistema en segundo plano (AppViewModel), no se muestra ni se puede
+ * editar: el notario completa sus datos, su territorio y su domicilio.
  */
 @Composable
 fun OnboardingScreen(vm: AppViewModel) {
     val registroUi by vm.registroUi.collectAsState()
 
     var paso by remember { mutableStateOf(0) }
-    var nombre by remember { mutableStateOf("") }
-    var cargo by remember { mutableStateOf("") }
+    var nombres by remember { mutableStateOf("") }
+    var apellidos by remember { mutableStateOf("") }
     var carnet by remember { mutableStateOf("") }
+    var telefono by remember { mutableStateOf("") }
+    var correo by remember { mutableStateOf("") }
+    var direccion by remember { mutableStateOf("") }
+    var domLat by remember { mutableStateOf<Double?>(null) }
+    var domLon by remember { mutableStateOf<Double?>(null) }
     var circunscripcion by remember { mutableStateOf(0) }
     var municipio by remember { mutableStateOf("") }
     var errorPaso by remember { mutableStateOf<String?>(null) }
@@ -113,14 +133,14 @@ fun OnboardingScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.height(26.dp))
             Text(
-                "Registro del responsable",
+                "Registro del notario electoral",
                 style = MaterialTheme.typography.displaySmall,
                 color = Color.White,
                 lineHeight = 38.sp,
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Registre sus datos y el territorio donde trabaja para comenzar el recorrido.",
+                "Registre sus datos y la ubicación de su domicilio: con ella se le asignan maletas de recintos cercanos.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFC3CFE0),
             )
@@ -140,12 +160,28 @@ fun OnboardingScreen(vm: AppViewModel) {
 
             if (paso == 0) {
                 PasoResponsable(
-                    nombre = nombre,
-                    onNombre = { nombre = it },
-                    cargo = cargo,
-                    onCargo = { cargo = it },
+                    nombres = nombres,
+                    onNombres = { nombres = it },
+                    apellidos = apellidos,
+                    onApellidos = { apellidos = it },
                     carnet = carnet,
-                    onCarnet = { carnet = it.uppercase() },
+                    onCarnet = { carnet = it.uppercase().filter { c -> !c.isWhitespace() } },
+                    telefono = telefono,
+                    onTelefono = { telefono = it },
+                    correo = correo,
+                    onCorreo = { correo = it.trim() },
+                    error = errorPaso,
+                )
+            } else if (paso == 2) {
+                PasoDomicilio(
+                    direccion = direccion,
+                    onDireccion = { direccion = it },
+                    lat = domLat,
+                    lon = domLon,
+                    onUbicacion = { la, lo ->
+                        domLat = la
+                        domLon = lo
+                    },
                     error = errorPaso,
                 )
             } else {
@@ -177,35 +213,49 @@ fun OnboardingScreen(vm: AppViewModel) {
                     )
                 }
                 BotonPrincipal(
-                    texto = if (paso == 0) "Continuar" else "Registrar dispositivo",
+                    texto = if (paso < 2) "Continuar" else "Registrar dispositivo",
                     cargando = registroUi.guardando,
                     habilitado = !registroUi.guardando,
                     onClick = {
                         errorPaso = null
-                        if (paso == 0) {
-                            if (nombre.trim().length < 3) {
-                                errorPaso = "Escriba el nombre completo del responsable."
-                            } else if (cargo.isBlank()) {
-                                errorPaso = "Seleccione el cargo que desempeñará."
-                            } else if (carnet.trim().length < 4) {
-                                errorPaso = "Escriba el carnet de identidad."
-                            } else {
-                                paso = 1
+                        when (paso) {
+                            0 -> errorPaso = when {
+                                nombres.trim().length < 2 -> "Escriba sus nombres."
+                                apellidos.trim().length < 2 -> "Escriba sus apellidos."
+                                carnet.trim().length < 4 -> "Escriba el carnet de identidad."
+                                telefono.isNotBlank() && !TELEFONO.matches(telefono.trim()) ->
+                                    "El teléfono solo puede tener números (6 a 20)."
+                                correo.isNotBlank() && !Patterns.EMAIL_ADDRESS.matcher(correo).matches() ->
+                                    "El correo no es válido."
+                                else -> null.also { paso = 1 }
                             }
-                        } else {
-                            if (circunscripcion == 0) {
-                                errorPaso = "Seleccione la circunscripción."
-                            } else if (municipio.isBlank()) {
-                                errorPaso = "Seleccione el municipio."
-                            } else {
-                                vm.registrar(
-                                    nombre = nombre,
-                                    cargo = cargo,
-                                    circunscripcion = circunscripcion,
-                                    municipio = municipio,
-                                    provincia = provincia,
-                                    carnet = carnet,
-                                )
+                            1 -> errorPaso = when {
+                                circunscripcion == 0 -> "Seleccione la circunscripción."
+                                municipio.isBlank() -> "Seleccione el municipio."
+                                else -> null.also { paso = 2 }
+                            }
+                            else -> {
+                                val la = domLat
+                                val lo = domLon
+                                if (la == null || lo == null) {
+                                    errorPaso = "Marque su domicilio en el mapa o use su ubicación actual."
+                                } else if (!dentroDeCochabamba(la, lo)) {
+                                    errorPaso = "El domicilio debe estar dentro del departamento de Cochabamba."
+                                } else {
+                                    vm.registrar(
+                                        nombres = nombres,
+                                        apellidos = apellidos,
+                                        circunscripcion = circunscripcion,
+                                        municipio = municipio,
+                                        provincia = provincia,
+                                        carnet = carnet,
+                                        telefono = telefono,
+                                        correo = correo,
+                                        domicilioDireccion = direccion,
+                                        domicilioLat = la,
+                                        domicilioLon = lo,
+                                    )
+                                }
                             }
                         }
                     },
@@ -226,7 +276,7 @@ fun OnboardingScreen(vm: AppViewModel) {
 @Composable
 private fun PasoIndicador(paso: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        listOf("Responsable", "Territorio").forEachIndexed { i, etiqueta ->
+        listOf("Datos", "Territorio", "Domicilio").forEachIndexed { i, etiqueta ->
             Column(Modifier.weight(1f)) {
                 Box(
                     Modifier
@@ -243,19 +293,23 @@ private fun PasoIndicador(paso: Int) {
                     fontWeight = if (i == paso) FontWeight.Bold else FontWeight.Normal,
                 )
             }
-            if (i < 1) Spacer(Modifier.width(8.dp))
+            if (i < 2) Spacer(Modifier.width(8.dp))
         }
     }
 }
 
 @Composable
 private fun PasoResponsable(
-    nombre: String,
-    onNombre: (String) -> Unit,
-    cargo: String,
-    onCargo: (String) -> Unit,
+    nombres: String,
+    onNombres: (String) -> Unit,
+    apellidos: String,
+    onApellidos: (String) -> Unit,
     carnet: String,
     onCarnet: (String) -> Unit,
+    telefono: String,
+    onTelefono: (String) -> Unit,
+    correo: String,
+    onCorreo: (String) -> Unit,
     error: String?,
 ) {
     Tarjeta {
@@ -271,25 +325,26 @@ private fun PasoResponsable(
             }
             Spacer(Modifier.width(10.dp))
             Column {
-                Text("Datos del responsable", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Text("Datos del notario", style = MaterialTheme.typography.titleMedium, color = Ink)
                 Text("Aparecerán en el reporte del TED", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         }
 
         Spacer(Modifier.height(14.dp))
         CampoTexto(
-            valor = nombre,
-            onValorCambio = onNombre,
-            etiqueta = "Nombre completo",
-            placeholder = "Ej. Juan Carlos Mamani Quispe",
+            valor = nombres,
+            onValorCambio = onNombres,
+            etiqueta = "Nombres",
+            placeholder = "Ej. Juan Carlos",
             maxCaracteres = 80,
         )
         Spacer(Modifier.height(12.dp))
-        CampoSeleccion(
-            etiqueta = "Cargo",
-            valor = cargo,
-            opciones = Catalogos.cargos,
-            onSeleccionar = onCargo,
+        CampoTexto(
+            valor = apellidos,
+            onValorCambio = onApellidos,
+            etiqueta = "Apellidos",
+            placeholder = "Ej. Mamani Quispe",
+            maxCaracteres = 80,
         )
         Spacer(Modifier.height(12.dp))
         CampoTexto(
@@ -297,7 +352,24 @@ private fun PasoResponsable(
             onValorCambio = onCarnet,
             etiqueta = "Carnet de identidad",
             placeholder = "Ej. 1234567",
-            maxCaracteres = 30,
+            maxCaracteres = 20,
+        )
+        Spacer(Modifier.height(12.dp))
+        CampoTexto(
+            valor = telefono,
+            onValorCambio = onTelefono,
+            etiqueta = "Teléfono / celular",
+            placeholder = "Ej. 70712345",
+            numerico = true,
+            maxCaracteres = 20,
+        )
+        Spacer(Modifier.height(12.dp))
+        CampoTexto(
+            valor = correo,
+            onValorCambio = onCorreo,
+            etiqueta = "Correo (opcional)",
+            placeholder = "nombre@correo.com",
+            maxCaracteres = 120,
             imeAction = androidx.compose.ui.text.input.ImeAction.Done,
         )
         if (error != null) {
@@ -391,11 +463,124 @@ private fun PasoTerritorio(
         }
     }
 
+}
+
+@Composable
+private fun PasoDomicilio(
+    direccion: String,
+    onDireccion: (String) -> Unit,
+    lat: Double?,
+    lon: Double?,
+    onUbicacion: (Double, Double) -> Unit,
+    error: String?,
+) {
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var buscando by remember { mutableStateOf(false) }
+    var avisoGps by remember { mutableStateOf<String?>(null) }
+
+    fun leerUbicacion() {
+        buscando = true
+        avisoGps = null
+        alcance.launch {
+            val loc = LocationUtils.actual(contexto)
+            buscando = false
+            if (loc == null) {
+                avisoGps = "No se pudo leer el GPS. Active la ubicación o marque el punto en el mapa."
+            } else {
+                onUbicacion(loc.latitude, loc.longitude)
+            }
+        }
+    }
+
+    val permiso = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { concedidos ->
+        if (concedidos.values.any { it }) leerUbicacion()
+        else avisoGps = "Sin permiso de ubicación: marque su domicilio tocando el mapa."
+    }
+
+    Tarjeta {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(GoldSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Home, null, tint = Navy, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("Domicilio", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Text(
+                    "Toque el mapa para marcar dónde vive",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        CampoTexto(
+            valor = direccion,
+            onValorCambio = onDireccion,
+            etiqueta = "Dirección o referencia",
+            placeholder = "Ej. Av. Blanco Galindo km 5, casa 12",
+            maxCaracteres = 200,
+            imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+        )
+
+        Spacer(Modifier.height(12.dp))
+        MapaDomicilio(
+            lat = lat,
+            lon = lon,
+            onElegir = onUbicacion,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp),
+        )
+
+        Spacer(Modifier.height(10.dp))
+        BotonSecundario(
+            texto = if (buscando) "Buscando GPS…" else "Usar mi ubicación actual",
+            icono = Icons.Filled.MyLocation,
+            habilitado = !buscando,
+            onClick = {
+                permiso.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    ),
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (lat != null && lon != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Ubicación marcada: %.5f, %.5f".format(lat, lon),
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+        }
+        avisoGps?.let {
+            Spacer(Modifier.height(10.dp))
+            Aviso(it, tipo = "alerta")
+        }
+        if (error != null) {
+            Spacer(Modifier.height(10.dp))
+            Aviso(error, tipo = "error")
+        }
+    }
+
     Spacer(Modifier.height(12.dp))
 
     Tarjeta(color = Color(0xFFF9FBFE)) {
         Text(
-            "El registro queda vinculado a este dispositivo. Si necesita corregir datos, " +
+            "El registro queda vinculado a este dispositivo y a su CI. Si necesita corregir datos, " +
                 "comuníquese con el administrador del sistema.",
             style = MaterialTheme.typography.bodySmall,
             color = Muted,

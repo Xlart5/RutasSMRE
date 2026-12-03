@@ -29,6 +29,7 @@ type OperadorFila = {
   fingerprint: string | null;
   modelo: string | null;
   activo: boolean;
+  token_version: number;
   creado_en: Date;
   ultimo_acceso: Date | null;
 };
@@ -63,10 +64,16 @@ export class CdlService implements OnModuleInit {
           fingerprint     TEXT,
           modelo          TEXT,
           activo          BOOLEAN NOT NULL DEFAULT TRUE,
+          token_version   INTEGER NOT NULL DEFAULT 0,
           creado_en       TIMESTAMPTZ NOT NULL DEFAULT now(),
           ultimo_acceso   TIMESTAMPTZ
         )
       `);
+      // Despliegues previos: la versión del token permite revocar credenciales
+      // de operadores CDL sin esperar a que caduquen.
+      await this.db.pool.query(
+        `ALTER TABLE cdl_operadores ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0`,
+      );
       await this.db.pool.query(`
         CREATE TABLE IF NOT EXISTS cdl_escaneos (
           id              BIGSERIAL PRIMARY KEY,
@@ -149,6 +156,7 @@ export class CdlService implements OnModuleInit {
       circunscripcion: fila.circunscripcion,
       cdlId: fila.cdl_id,
       tipoDispositivo: 'cdl',
+      ver: Number(fila.token_version ?? 0),
     });
     return { token, expiraEn, operador: this.resumenOperador(fila) };
   }
