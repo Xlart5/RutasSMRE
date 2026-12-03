@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Battery5Bar
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.LocationOn
@@ -98,6 +99,7 @@ fun HomeScreen(
     onIrAAlertas: () -> Unit,
     onVerificarRecinto: () -> Unit,
     onMiViaje: () -> Unit,
+    onCronologia: () -> Unit = {},
 ) {
     val reg by vm.registro.collectAsState()
     val estado by vm.tracking.collectAsState()
@@ -375,6 +377,14 @@ fun HomeScreen(
                 detalle = "Vehículo, ruta y escaneo de sus maletas",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onMiViaje,
+            )
+            Spacer(Modifier.height(10.dp))
+            FilaAccion(
+                icono = Icons.Filled.History,
+                titulo = "Mi cronología",
+                detalle = "Paradas y recorrido del día, también sin señal",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onCronologia,
             )
             Spacer(Modifier.height(10.dp))
             FilaAccion(

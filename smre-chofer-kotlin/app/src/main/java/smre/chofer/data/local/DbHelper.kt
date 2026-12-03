@@ -130,6 +130,28 @@ class DbHelper(context: Context) :
             arrayOf(limite.toString()),
         ).use { c -> c.mapPuntos() }
 
+    /** Puntos de un intervalo [desde, hasta), en orden, para la cronología sin conexión. */
+    fun puntosEntre(desde: Long, hasta: Long): List<Punto> =
+        readableDatabase.rawQuery(
+            "SELECT * FROM puntos WHERE ts >= ? AND ts < ? ORDER BY ts ASC",
+            arrayOf(desde.toString(), hasta.toString()),
+        ).use { c -> c.mapPuntos() }
+
+    /** Primer y último instante guardados (null si no hay puntos). */
+    fun rangoPuntos(): Pair<Long, Long>? =
+        readableDatabase.rawQuery("SELECT MIN(ts), MAX(ts) FROM puntos", null).use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) to c.getLong(1) else null
+        }
+
+    /** Eventos de maletas registrados en este celular en [desde, hasta). */
+    fun maletasEntre(desde: Long, hasta: Long): List<Triple<String, String, Long>> =
+        readableDatabase.rawQuery(
+            "SELECT codigo, tipo, ts FROM maletas WHERE ts >= ? AND ts < ? ORDER BY ts ASC",
+            arrayOf(desde.toString(), hasta.toString()),
+        ).use { c ->
+            buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), c.getLong(2))) }
+        }
+
     fun limpiarPuntosSincronizados(antesDe: Long) {
         writableDatabase.delete("puntos", "enviado = 1 AND ts < ?", arrayOf(antesDe.toString()))
     }

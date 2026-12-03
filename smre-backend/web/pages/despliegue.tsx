@@ -306,6 +306,9 @@ export default function DesplieguePage() {
                     {seleccionNotario.velocidadKmh} km/h · batería {seleccionNotario.bateria ?? '—'}% · {hace(seleccionNotario.ts)}<br />
                     {seleccionNotario.separado && <span className="badge badge-danger">Separado: {seleccionNotario.distanciaGrupoKm} km</span>}{' '}
                     {seleccionNotario.fueraDeRuta && <span className="badge badge-danger">Fuera de ruta: {seleccionNotario.distanciaRutaKm} km</span>}
+                    <div style={{ marginTop: 6 }}>
+                      <a className="btn btn-outline btn-sm" href={`/cronologia?chofer=${seleccionNotario.choferId}`}>Ver su cronología de hoy</a>
+                    </div>
                   </div>
                 </div>
               )}

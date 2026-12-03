@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { origenPermitido } from './common/cors';
@@ -15,7 +16,11 @@ async function bootstrap() {
     );
   }
 
-  const app = await NestFactory.create(AppModule, { cors: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { cors: false });
+  // Un lote GPS puede traer hasta 1 000 puntos (~250 KB) cuando un celular
+  // se pone al día tras estar sin señal; el límite por defecto (100 KB) lo
+  // rechazaba con un error 500.
+  app.useBodyParser('json', { limit: '1mb' });
 
   app.getHttpAdapter().getInstance().disable('x-powered-by');
 

@@ -17,6 +17,7 @@ import { AsignacionModule } from './asignacion/asignacion.module';
 import { UgleModule } from './ugle/ugle.module';
 import { RuteoModule } from './ruteo/ruteo.module';
 import { DespliegueModule } from './despliegue/despliegue.module';
+import { TimelineModule } from './timeline/timeline.module';
 import { HealthController } from './health.controller';
 import { SecurityLogFilter } from './common/security-log.filter';
 
@@ -39,6 +40,7 @@ import { SecurityLogFilter } from './common/security-log.filter';
     UgleModule,
     RuteoModule,
     DespliegueModule,
+    TimelineModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: SecurityLogFilter }],

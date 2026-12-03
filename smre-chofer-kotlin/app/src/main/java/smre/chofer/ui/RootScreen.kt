@@ -63,6 +63,7 @@ import smre.chofer.ui.home.HomeScreen
 import smre.chofer.ui.maletas.EscanerQr
 import smre.chofer.ui.recinto.VerificarRecintoScreen
 import smre.chofer.ui.viaje.MiViajeScreen
+import smre.chofer.ui.cronologia.CronologiaScreen
 import smre.chofer.ui.maletas.MaletasScreen
 import smre.chofer.ui.onboarding.OnboardingScreen
 import smre.chofer.ui.perfil.PerfilScreen
@@ -108,6 +109,7 @@ fun RootScreen(vm: AppViewModel) {
     var mostrarEscaner by remember { mutableStateOf(false) }
     var mostrarVerificacion by remember { mutableStateOf(false) }
     var mostrarViaje by remember { mutableStateOf(false) }
+    var mostrarCronologia by remember { mutableStateOf(false) }
     val recintoCercano by vm.recintoCercano.collectAsState()
 
     val permisoCamara = rememberLauncherForActivityResult(
@@ -171,6 +173,7 @@ fun RootScreen(vm: AppViewModel) {
                             onIrAAlertas = { tab = Tab.ALERTAS.name },
                             onVerificarRecinto = { mostrarVerificacion = true },
                             onMiViaje = { mostrarViaje = true },
+                            onCronologia = { mostrarCronologia = true },
                         )
                         Tab.RECORRIDO -> TrackScreen(vm)
                         Tab.MALETAS -> MaletasScreen(vm)
@@ -243,6 +246,11 @@ fun RootScreen(vm: AppViewModel) {
 
             if (mostrarViaje) {
                 MiViajeScreen(vm = vm, onCerrar = { mostrarViaje = false })
+            }
+
+            if (mostrarCronologia) {
+                val lugares = vm.maletaUi.collectAsState().value.let { it.cdls + it.recintos }
+                CronologiaScreen(lugaresConocidos = lugares, onCerrar = { mostrarCronologia = false })
             }
 
             if (mostrarVerificacion) {

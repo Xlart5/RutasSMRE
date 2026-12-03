@@ -161,6 +161,7 @@ const NAV: NavItem[] = [
   { href: '/ugle', label: 'UGLE', icon: <IconBus /> },
   { href: '/ruteo', label: 'Generar rutas', icon: <IconRoute /> },
   { href: '/despliegue', label: 'Despliegue', icon: <IconLive /> },
+  { href: '/cronologia', label: 'Cronología', icon: <IconHistory /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
   { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
   { href: '/maletas', label: 'Maletas', icon: <IconBox /> },
