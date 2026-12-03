@@ -34,6 +34,17 @@ function IconBuilding() {
   );
 }
 
+function IconBus() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M4 11h16M8 17v2.5M16 17v2.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="8" cy="14" r="1" fill="currentColor" />
+      <circle cx="16" cy="14" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 function IconHistory() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -147,6 +158,7 @@ const NAV: NavItem[] = [
   { href: '/notarios', label: 'Notarios', icon: <IconPeople /> },
   { href: '/recintos', label: 'Recintos', icon: <IconBuilding /> },
   { href: '/asignacion', label: 'Asignación', icon: <IconBox /> },
+  { href: '/ugle', label: 'UGLE', icon: <IconBus /> },
   { href: '/historial', label: 'Historial', icon: <IconHistory /> },
   { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
   { href: '/maletas', label: 'Maletas', icon: <IconBox /> },

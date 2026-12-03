@@ -14,6 +14,7 @@ import { CdlModule } from './cdl/cdl.module';
 import { NotariosModule } from './notarios/notarios.module';
 import { RecintosModule } from './recintos/recintos.module';
 import { AsignacionModule } from './asignacion/asignacion.module';
+import { UgleModule } from './ugle/ugle.module';
 import { HealthController } from './health.controller';
 import { SecurityLogFilter } from './common/security-log.filter';
 
@@ -33,6 +34,7 @@ import { SecurityLogFilter } from './common/security-log.filter';
     NotariosModule,
     RecintosModule,
     AsignacionModule,
+    UgleModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: SecurityLogFilter }],

@@ -509,7 +509,7 @@ export class AsignacionService implements OnModuleInit {
       'CI;Apellidos;Nombres;Teléfono;Provincia del notario;Código recinto;Recinto;Municipio;Provincia;Mesa;Maleta (QR);Distancia km',
       ...r.rows.map((f) => columnas.map((k) => celda(f[k])).join(';')),
     ];
-    return '﻿' + lineas.join('\r\n');
+    return '\uFEFF' + lineas.join('\r\n');
   }
 
   // ------------------------------------------------------- apoyo
