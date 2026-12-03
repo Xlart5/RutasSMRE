@@ -586,6 +586,16 @@ export class MaletasService {
           ],
         );
       }
+      // Igual que al registrarla en el CDL: ocupa una mesa libre de su recinto
+      // (y hereda su notario y su ruta si ya están asignados).
+      if (recintoId !== null) {
+        const cliente = await this.db.pool.connect();
+        try {
+          await this.vincularMesa(cliente, r.rows[0].id, recintoId);
+        } finally {
+          cliente.release();
+        }
+      }
       return this.detalle(r.rows[0].codigo_qr);
     } catch (e: any) {
       if (e?.code === '23505') {

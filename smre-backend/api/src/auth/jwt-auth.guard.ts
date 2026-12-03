@@ -28,7 +28,19 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (process.env.AUTH_ENABLED !== 'true') return true;
+    if (process.env.AUTH_ENABLED !== 'true') {
+      // Desarrollo/pruebas: no se exige token, pero si llega uno de
+      // dispositivo válido se usa para identificar al notario (mi-viaje,
+      // timeline/mio, verificación). Uno inválido simplemente se ignora.
+      if (context.getType() === 'http') {
+        const req = context.switchToHttp().getRequest();
+        const token = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
+        if (token && this.dispositivo.esTokenDispositivo(token)) {
+          req.user = await this.dispositivo.verificar(token).catch(() => undefined);
+        }
+      }
+      return true;
+    }
 
     // Los WebSockets se autentican en GpsGateway.handleConnection
     if (context.getType() !== 'http') return true;
