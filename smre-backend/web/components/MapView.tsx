@@ -372,14 +372,21 @@ export default function MapView() {
     if (!demo) return;
     let vivo = true;
     let vuelta = 0;
+    let desde = 0;
     const paso = async () => {
       try {
         const est = await apiFetch('/demo/estado').then((r) => r.json());
         if (!vivo) return;
-        if (corridaRef.current !== null && corridaRef.current !== est.corrida) limpiarRecorridos();
+        if (corridaRef.current !== null && corridaRef.current !== est.corrida) {
+          limpiarRecorridos();
+          desde = 0;
+        }
         corridaRef.current = est.corrida;
         setSimulacro(est);
-        const pts = (await apiFetch('/gps/historial').then((r) => r.json())) as Punto[];
+        // Sólo los puntos nuevos desde la última consulta.
+        const pedido = Date.now();
+        const pts = (await apiFetch(`/gps/historial?desde=${desde}`).then((r) => r.json())) as Punto[];
+        desde = pedido - 1_500;
         if (!vivo) return;
         pts.forEach((p) => procesarPunto(p, false, vuelta > 0));
         // La primera vez se encuadra todo el despliegue de prueba.

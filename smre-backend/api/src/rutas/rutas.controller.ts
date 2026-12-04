@@ -31,6 +31,27 @@ export class RutasController {
     return this.rutas.listarActivas();
   }
 
+  /**
+   * Trazado por calles (OSRM) entre puntos `lat,lon|lat,lon|…` (máx. 12),
+   * sin guardar nada. Lo usa el modo demo del panel. null si no hay OSRM.
+   */
+  @Roles('admin', 'monitor')
+  @Get('trazado')
+  async trazado(@Query('puntos') puntos?: string) {
+    const lista = (puntos ?? '')
+      .split('|')
+      .slice(0, 12)
+      .map((p) => p.split(',').map(Number))
+      .filter(([lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+      .map(([lat, lon]) => ({ lat, lon }));
+    if (lista.length < 2) return { puntos: null };
+    const r = await this.rutas.rutaOsrm(lista);
+    return {
+      puntos: r?.puntos?.map((p) => [Number(p.lat.toFixed(5)), Number(p.lon.toFixed(5))]) ?? null,
+      distanciaKm: r?.distanciaKm ?? null,
+    };
+  }
+
   /** Proyección a corto plazo sobre la ruta planificada. */
   @Roles('admin', 'monitor')
   @Get(':id/prediccion')

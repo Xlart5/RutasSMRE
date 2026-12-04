@@ -10,7 +10,9 @@
 
 type LatLon = [number, number];
 
-type Parada = { orden: number; nombre: string; lat: number; lon: number; idx: number };
+type Parada = { orden: number; nombre: string; lat: number; lon: number; idx: number; codigo?: string; mesas?: number };
+
+type Cdl = { nombre: string; lat: number; lon: number };
 
 type Bus = {
   /** chofer_id del celular de prueba (con forma de UUID). */
@@ -33,6 +35,8 @@ type Bus = {
   duracion: number;
   bateria: number;
   maletas: number;
+  /** CDL de salida (si hay varios). */
+  cdl?: Cdl;
 };
 
 type NotarioDemo = {
@@ -68,7 +72,10 @@ const CLAVE = 'smre_demo';
 const CLAVE_INICIO = 'smre_demo_inicio';
 const CLAVE_CERRADAS = 'smre_demo_cerradas';
 const PASO_MS = 1_000;
-const MAX_BUSES = 40;
+const MAX_BUSES = 60;
+/** Recintos de prueba por municipio y mesas que lleva cada notario (como la asignación real). */
+const RECINTOS_POR_MUNICIPIO = 4;
+const MAX_MESAS_POR_NOTARIO = 6;
 
 // ------------------------------------------------------------------ estado
 
@@ -215,8 +222,9 @@ function idDemo(i: number) {
 function armarBus(
   i: number,
   via: LatLon[],
-  paradas: { nombre: string; lat: number; lon: number }[],
+  paradas: { nombre: string; lat: number; lon: number; codigo?: string; mesas?: number }[],
   zona: { circunscripcion: number | null; provincia: string | null; municipio: string | null },
+  extra: { vehiculo?: string; cdl?: Cdl } = {},
 ): Bus | null {
   if (via.length < 2 || paradas.length === 0) return null;
   // Cada parada en el primer punto cercano de la vía, en orden: así la ida
@@ -234,7 +242,7 @@ function armarBus(
       }
     }
     desde = mejor;
-    ps.push({ orden: k + 1, nombre: p.nombre, lat: p.lat, lon: p.lon, idx: mejor });
+    ps.push({ orden: k + 1, nombre: p.nombre, lat: p.lat, lon: p.lon, idx: mejor, codigo: p.codigo, mesas: p.mesas });
   });
   const ida = via.slice(0, Math.max(2, ps[ps.length - 1].idx + 1));
   const acum = acumulado(ida);
@@ -246,7 +254,8 @@ function armarBus(
     id: idDemo(i),
     rutaId: `de100000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
     placa: `${1000 + Math.floor(r() * 8999)}${letras}`,
-    vehiculo: VEHICULOS[i % VEHICULOS.length],
+    vehiculo: extra.vehiculo ?? VEHICULOS[i % VEHICULOS.length],
+    cdl: extra.cdl,
     notario: nombre,
     ci: String(3_000_000 + Math.floor(r() * 6_000_000)),
     ...zona,
@@ -353,11 +362,125 @@ async function desdeRutasActivas(real: FetchReal): Promise<Base | null> {
   return { cdl: { nombre: 'CDL', lat: o[0], lon: o[1] }, buses, origen: 'Rutas activas del despliegue' };
 }
 
+const cdlDe = (e: Base, b: Bus): Cdl => b.cdl ?? e.cdl;
+
+/** Vehículo según cuántos notarios lleva. */
+function vehiculoPara(notarios: number): string {
+  if (notarios <= 4) return 'Camioneta Toyota Hilux';
+  if (notarios <= 7) return 'Vagoneta Toyota Land Cruiser';
+  if (notarios <= 11) return 'Minibús Hyundai H1';
+  if (notarios <= 14) return 'Minibús Toyota Hiace';
+  return 'Bus Nissan Civilian';
+}
+
+const notariosPara = (mesas: number) => Math.max(1, Math.ceil(mesas / MAX_MESAS_POR_NOTARIO));
+
+/**
+ * Despliegue de prueba con el catálogo real: hasta 4 recintos por municipio,
+ * cada uno con los notarios que necesita según sus mesas (6 mesas por
+ * notario como máximo). Cada municipio sale del CDL más cercano en uno o
+ * más vehículos, y el trazado va por calles (OSRM del servidor).
+ */
+async function desdeCatalogo(real: FetchReal): Promise<Base | null> {
+  const cdlsCrudos = await json(real, '/maletas/cdl');
+  const cdls: Cdl[] = (Array.isArray(cdlsCrudos) ? cdlsCrudos : [])
+    .filter((c: any) => Number.isFinite(c.latitud) && Number.isFinite(c.longitud))
+    .map((c: any) => ({ nombre: c.nombre, lat: c.latitud, lon: c.longitud }));
+  if (cdls.length === 0) return null;
+
+  const recintos: any[] = [];
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const d = await json(real, `/recintos?limit=200&page=${pagina}`);
+    if (!Array.isArray(d?.items)) break;
+    recintos.push(...d.items);
+    if (recintos.length >= (d.total ?? 0) || d.items.length === 0) break;
+  }
+  const validos = recintos.filter(
+    (r) => r.latitud != null && r.longitud != null && Number.isFinite(Number(r.latitud)) && r.estado_verificacion !== 'depurado',
+  );
+  if (validos.length === 0) return null;
+
+  // Recintos por municipio: hasta 4, repartidos entre grandes y chicos.
+  const porMunicipio = new Map<string, any[]>();
+  for (const r of validos) {
+    const k = `${r.provincia ?? ''}|${r.municipio ?? 'Sin municipio'}`;
+    if (!porMunicipio.has(k)) porMunicipio.set(k, []);
+    porMunicipio.get(k)!.push(r);
+  }
+  type Plan = { cdl: Cdl; zona: any; paradas: { nombre: string; lat: number; lon: number; codigo: string; mesas: number }[]; notarios: number };
+  const planes: Plan[] = [];
+  Array.from(porMunicipio.values()).forEach((lista) => {
+    lista.sort((a, b) => (Number(b.num_mesas) || 0) - (Number(a.num_mesas) || 0));
+    const n = Math.min(RECINTOS_POR_MUNICIPIO, lista.length);
+    const elegidos = Array.from({ length: n }, (_, k) => lista[Math.floor((k * lista.length) / n)]);
+    const paradas = elegidos.map((r) => ({
+      nombre: r.nombre,
+      codigo: r.codigo,
+      lat: Number(r.latitud),
+      lon: Number(r.longitud),
+      mesas: Math.max(1, Number(r.num_mesas) || 1),
+    }));
+    const centro: LatLon = [paradas.reduce((s, p) => s + p.lat, 0) / n, paradas.reduce((s, p) => s + p.lon, 0) / n];
+    const cdl = cdls.reduce((m, c) => (km([c.lat, c.lon], centro) < km([m.lat, m.lon], centro) ? c : m), cdls[0]);
+    // Orden de visita: el más cercano primero.
+    const orden: typeof paradas = [];
+    let aqui: LatLon = [cdl.lat, cdl.lon];
+    const resto = [...paradas];
+    while (resto.length) {
+      let j = 0;
+      resto.forEach((p, k) => {
+        if (km(aqui, [p.lat, p.lon]) < km(aqui, [resto[j].lat, resto[j].lon])) j = k;
+      });
+      const [p] = resto.splice(j, 1);
+      orden.push(p);
+      aqui = [p.lat, p.lon];
+    }
+    // Un vehículo lleva hasta 26 notarios; si son más, se reparten.
+    const zona = { circunscripcion: elegidos[0].circunscripcion ?? null, provincia: elegidos[0].provincia ?? null, municipio: elegidos[0].municipio ?? null };
+    let actual: Plan = { cdl, zona, paradas: [], notarios: 0 };
+    for (const p of orden) {
+      const k = notariosPara(p.mesas);
+      if (actual.paradas.length && actual.notarios + k > 26) {
+        planes.push(actual);
+        actual = { cdl, zona, paradas: [], notarios: 0 };
+      }
+      actual.paradas.push(p);
+      actual.notarios += k;
+    }
+    if (actual.paradas.length) planes.push(actual);
+  });
+  planes.sort((a, b) => km([a.cdl.lat, a.cdl.lon], [a.paradas[0].lat, a.paradas[0].lon]) - km([b.cdl.lat, b.cdl.lon], [b.paradas[0].lat, b.paradas[0].lon]));
+  const usados = planes.slice(0, MAX_BUSES);
+
+  // Trazado por calles, de a 6 consultas a la vez.
+  const vias: (LatLon[] | null)[] = new Array(usados.length).fill(null);
+  for (let i = 0; i < usados.length; i += 6) {
+    await Promise.all(
+      usados.slice(i, i + 6).map(async (pl, k) => {
+        const puntos = [[pl.cdl.lat, pl.cdl.lon], ...pl.paradas.map((p) => [p.lat, p.lon])]
+          .map(([a, b]) => `${a.toFixed(5)},${b.toFixed(5)}`)
+          .join('|');
+        const d = await json(real, `/rutas/trazado?puntos=${encodeURIComponent(puntos)}`);
+        if (Array.isArray(d?.puntos) && d.puntos.length > 1) vias[i + k] = d.puntos;
+      }),
+    );
+  }
+  const buses: Bus[] = [];
+  usados.forEach((pl, i) => {
+    const via = vias[i] ?? [[pl.cdl.lat, pl.cdl.lon] as LatLon, ...pl.paradas.map((p) => [p.lat, p.lon] as LatLon)];
+    const b = armarBus(buses.length, via, pl.paradas, pl.zona, { vehiculo: vehiculoPara(pl.notarios), cdl: pl.cdl });
+    if (b) buses.push(b);
+  });
+  if (buses.length === 0) return null;
+  const municipios = new Set(usados.map((p) => p.zona.municipio)).size;
+  return { cdl: cdls[0], buses, origen: `${municipios} municipios con recintos reales` };
+}
+
 let escenario: Promise<Escenario> | null = null;
 
 function obtenerEscenario(real: FetchReal): Promise<Escenario> {
   if (!escenario) {
-    escenario = (async () => poblar((await desdeRuteo(real)) ?? (await desdeRutasActivas(real)) ?? escenarioSintetico()))();
+    escenario = (async () => poblar((await desdeCatalogo(real)) ?? (await desdeRuteo(real)) ?? (await desdeRutasActivas(real)) ?? escenarioSintetico()))();
   }
   return escenario;
 }
@@ -386,7 +509,11 @@ function poblar(e: Base): Escenario {
     });
     let cuenta = 0;
     b.paradas.forEach((p, k) => {
-      const cuantos = k === 0 || r() < 0.5 ? (r() < 0.5 ? 2 : 1) : 1;
+      // Con mesas reales: los notarios que necesita el recinto (6 mesas cada
+      // uno como máximo), repartiendo las mesas como la asignación.
+      const cuantos = p.mesas ? notariosPara(p.mesas) : k === 0 || r() < 0.5 ? (r() < 0.5 ? 2 : 1) : 1;
+      const base = p.mesas ? Math.floor(p.mesas / cuantos) : 0;
+      let sobra = p.mesas ? p.mesas - base * cuantos : 0;
       for (let c = 0; c < cuantos; c++) {
         const primero = cuenta === 0;
         const [nom, ape] = primero ? [b.notario.split(' ')[0], b.notario.split(' ').slice(1).join(' ')] : [nombre(), `${apellido()} ${apellido()}`];
@@ -402,7 +529,7 @@ function poblar(e: Base): Escenario {
           domicilio: [p.lat + (r() - 0.5) * 0.02, p.lon + (r() - 0.5) * 0.02],
           mesas: [],
         };
-        const cuantas = 2 + Math.floor(r() * 4);
+        const cuantas = p.mesas ? base + (sobra-- > 0 ? 1 : 0) : 2 + Math.floor(r() * 4);
         for (let m = 0; m < cuantas; m++) {
           n.mesas.push(mesa);
           maletas.push({
@@ -418,6 +545,9 @@ function poblar(e: Base): Escenario {
     });
     b.maletas = maletas.filter((m) => m.notario.bus === b).length;
   });
+  // Con muchos vehículos, salen más seguido (todos salen en 1,5 min como máximo).
+  const paso = Math.min(3_500, 90_000 / Math.max(e.buses.length, 1));
+  e.buses.forEach((b, i) => (b.retraso = Math.round(i * paso + (b.retraso % 1_000))));
   return { ...e, notarios, maletas, choferes };
 }
 
@@ -439,32 +569,45 @@ function velocidad(bus: Bus, k: number): number {
 }
 
 /** Puntos GPS de un vehículo, cada 2 s, desde su salida hasta `t`. */
-function puntosBus(bus: Bus, t: number): PuntoDemo[] {
+/**
+ * Puntos GPS del celular de un notario, cada segundo: viaja en su vehículo
+ * hasta su recinto y ahí se queda. `desde` devuelve sólo los nuevos.
+ */
+function puntosNotario(n: NotarioDemo, t: number, desde = 0): PuntoDemo[] {
+  const bus = n.bus;
   const ini = inicio();
   const salida = ini + bus.retraso;
-  const fin = Math.min(t, salida + bus.duracion);
+  const llegada = momentoEn(bus, n.frac);
   const total = bus.acum[bus.acum.length - 1];
-  const sal: PuntoDemo[] = [];
-  // En el CDL: un punto antes de salir para que se vea estacionado.
-  for (let ts = Math.min(salida, t), k = 0; ts <= fin || k === 0; ts += PASO_MS, k++) {
-    const { p } = enDistancia(bus, avance(bus, ts) * total);
-    const quieto = ts < salida + 1 || ts >= salida + bus.duracion;
-    sal.push({
-      id: `${ini}-${bus.id}-${k}`,
-      event_id: `${ini}-${bus.id}-${k}`,
-      chofer_id: bus.id,
+  // Cada celular va unos metros corrido del otro: no se tapan del todo.
+  let h = 0;
+  for (const c of n.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const dLat = ((h % 21) - 10) * 0.000008;
+  const dLon = (((h >> 5) % 21) - 10) * 0.000008;
+  const punto = (k: number, ts: number, quieto: boolean, fijo?: LatLon): PuntoDemo => {
+    const p = fijo ?? enDistancia(bus, Math.min(avance(bus, ts), n.frac) * total).p;
+    return {
+      id: `${ini}-${n.id}-${k}`,
+      event_id: `${ini}-${n.id}-${k}`,
+      chofer_id: n.id,
       ruta_id: bus.rutaId,
-      latitud: p[0],
-      longitud: p[1],
+      latitud: p[0] + dLat,
+      longitud: p[1] + dLon,
       velocidad_kmh: quieto ? 0 : velocidad(bus, k),
       timestamp_evento: new Date(ts).toISOString(),
-    });
-    if (ts >= fin) break;
+    };
+  };
+  const sal: PuntoDemo[] = [];
+  if (t < salida) {
+    // En el CDL, esperando la salida.
+    if (!desde) sal.push(punto(0, t, true));
+    return sal;
   }
-  if (t >= salida + bus.duracion) {
-    const ult = bus.via[bus.via.length - 1];
-    const k = sal.length;
-    sal.push({ ...sal[sal.length - 1], id: `${ini}-${bus.id}-${k}`, event_id: `${ini}-${bus.id}-${k}`, latitud: ult[0], longitud: ult[1], velocidad_kmh: 0 });
+  const fin = Math.min(t, llegada);
+  const k0 = desde > salida ? Math.ceil((desde - salida) / PASO_MS) : 0;
+  for (let k = k0, ts = salida + k0 * PASO_MS; ts <= fin; k++, ts += PASO_MS) sal.push(punto(k, ts, k === 0));
+  if (t >= llegada && (!desde || desde <= llegada + PASO_MS)) {
+    sal.push(punto(999_999, llegada, true, [n.parada.lat, n.parada.lon]));
   }
   return sal;
 }
@@ -475,7 +618,7 @@ export type EstadoSimulacro = { total: number; enCdl: number; enCamino: number; 
 export async function puntosDemo(real: FetchReal): Promise<{ puntos: PuntoDemo[]; estado: EstadoSimulacro }> {
   const e = await obtenerEscenario(real);
   const t = Date.now();
-  const puntos = e.buses.flatMap((b) => puntosBus(b, t));
+  const puntos: PuntoDemo[] = [];
   let enCdl = 0;
   let llegaron = 0;
   for (const b of e.buses) {
@@ -668,10 +811,10 @@ function eventosMaleta(e: Escenario, m: MaletaDemo, t: number) {
     creado_en: new Date(ts).toISOString(),
   });
   const lista = [
-    ev(1, 'registro', ini - 2 * 3600_000, null, 'registrada', e.cdl.lat, e.cdl.lon, `Mesa ${m.mesa}`),
-    ev(2, 'salida_cdl', ini - 20 * 60_000, 'registrada', 'en_custodia', e.cdl.lat, e.cdl.lon),
+    ev(1, 'registro', ini - 2 * 3600_000, null, 'registrada', cdlDe(e, b).lat, cdlDe(e, b).lon, `Mesa ${m.mesa}`),
+    ev(2, 'salida_cdl', ini - 20 * 60_000, 'registrada', 'en_custodia', cdlDe(e, b).lat, cdlDe(e, b).lon),
   ];
-  if (t >= salida) lista.push(ev(3, 'en_camino', salida, 'en_custodia', 'en_camino', e.cdl.lat, e.cdl.lon, `Vehículo ${b.placa}`));
+  if (t >= salida) lista.push(ev(3, 'en_camino', salida, 'en_custodia', 'en_camino', cdlDe(e, b).lat, cdlDe(e, b).lon, `Vehículo ${b.placa}`));
   const llegada = momentoEn(b, m.notario.frac);
   if (avance(b, t) >= m.notario.frac) lista.push(ev(4, 'llegada_recinto', llegada, 'en_camino', 'en_recinto', m.notario.parada.lat, m.notario.parada.lon));
   return lista;
@@ -698,14 +841,14 @@ function maletaJson(e: Escenario, m: MaletaDemo, t: number, detalle = false) {
     tiene_acta_entrega: estado === 'en_recinto',
     tiene_acta_recojo: false,
     recinto_id: null,
-    recinto_codigo: `D-${n.parada.orden}`,
+    recinto_codigo: n.parada.codigo ?? `D-${n.parada.orden}`,
     recinto_nombre: n.parada.nombre,
     recinto_direccion: n.bus.municipio,
     recinto_latitud: n.parada.lat,
     recinto_longitud: n.parada.lon,
     cdl_id: null,
     cdl_codigo: 'CDL',
-    cdl_nombre: e.cdl.nombre,
+    cdl_nombre: cdlDe(e, n.bus).nombre,
     total_eventos: eventos.length,
     ultimo_evento: ultimo.tipo,
     ...(detalle
@@ -738,7 +881,7 @@ function notarioJson(n: NotarioDemo, t: number) {
     municipio: n.bus.municipio,
     circunscripcion: n.bus.circunscripcion,
     recinto_id: null,
-    recinto_codigo: `D-${n.parada.orden}`,
+    recinto_codigo: n.parada.codigo ?? `D-${n.parada.orden}`,
     recinto_nombre: n.parada.nombre,
     app_vinculada: true,
     estado: a > 0 ? 'activo' : 'asignado',
@@ -781,7 +924,7 @@ function vehiculoJson(e: Escenario, b: Bus, t: number) {
     capacidad_maletas: md.maletas,
     estado: a > 0 ? 'en_ruta' : 'asignado',
     cdl_id: null,
-    cdl_nombre: e.cdl.nombre,
+    cdl_nombre: cdlDe(e, b).nombre,
     observaciones: `Ruta R-${b.placa}`,
     modelo_verificado: true,
     capacidad: { maletas: md.maletas, porVolumen: md.maletas, porPeso: null, cabeMaleta: true, manual: false },
@@ -812,16 +955,17 @@ function paginar<T>(lista: T[], q: URLSearchParams) {
 
 const sinAcentos = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-function cronologia(e: Escenario, b: Bus, t: number, fecha: string) {
-  const pts = puntosBus(b, t);
+function cronologia(e: Escenario, n: NotarioDemo, t: number, fecha: string) {
+  const b = n.bus;
+  const pts = puntosNotario(n, t);
   const recorrido = pts.map((p) => [p.latitud, p.longitud, Date.parse(p.timestamp_evento)] as [number, number, number]);
   const ini = recorrido[0]?.[2] ?? t;
   const salida = inicio() + b.retraso;
-  const llegada = salida + b.duracion;
-  const a = avance(b, t);
-  const distanciaKm = Number((a * b.acum[b.acum.length - 1]).toFixed(2));
+  const llegada = momentoEn(b, n.frac);
+  const a = Math.min(avance(b, t), n.frac) / Math.max(n.frac, 1e-9);
+  const distanciaKm = Number((Math.min(avance(b, t), n.frac) * b.acum[b.acum.length - 1]).toFixed(2));
   const segmentos: any[] = [
-    { tipo: 'parada', inicio: ini, fin: Math.max(ini, Math.min(salida, t)), lat: e.cdl.lat, lon: e.cdl.lon, puntos: 1, lugar: e.cdl.nombre, lugarTipo: 'cdl', cerca: null },
+    { tipo: 'parada', inicio: ini, fin: Math.max(ini, Math.min(salida, t)), lat: cdlDe(e, b).lat, lon: cdlDe(e, b).lon, puntos: 1, lugar: cdlDe(e, b).nombre, lugarTipo: 'cdl', cerca: null },
   ];
   if (a > 0) {
     const fin = Math.min(t, llegada);
@@ -829,15 +973,15 @@ function cronologia(e: Escenario, b: Bus, t: number, fecha: string) {
     segmentos.push({ tipo: 'trayecto', inicio: salida, fin, distanciaKm, velocidadMaxKmh: 42, velocidadPromKmh: Math.round(distanciaKm / Math.max(min / 60, 1e-6)), modo: 'vehiculo' });
   }
   if (a >= 1) {
-    const u = b.paradas[b.paradas.length - 1];
+    const u = n.parada;
     segmentos.push({ tipo: 'parada', inicio: llegada, fin: Math.max(llegada, t), lat: u.lat, lon: u.lon, puntos: 1, lugar: u.nombre, lugarTipo: 'recinto', cerca: null });
   }
   const eventos = [{ clase: 'notario', tipo: 'inicio_recorrido', detalle: null, referencia: null, ts: salida, segmento: 0 }];
-  if (a > 0) eventos.push({ clase: 'maleta', tipo: 'en_camino', detalle: `${b.maletas} maletas`, referencia: null, ts: salida, segmento: 1 });
-  if (a >= 1) eventos.push({ clase: 'maleta', tipo: 'llegada_recinto', detalle: `${b.maletas} maletas`, referencia: null, ts: llegada, segmento: 2 });
+  if (a > 0) eventos.push({ clase: 'maleta', tipo: 'en_camino', detalle: `${n.mesas.length} maletas`, referencia: null, ts: salida, segmento: 1 });
+  if (a >= 1) eventos.push({ clase: 'maleta', tipo: 'llegada_recinto', detalle: `${n.mesas.length} maletas`, referencia: null, ts: llegada, segmento: 2 });
   return {
     fecha,
-    persona: { nombre: b.notario, ci: b.ci, recinto: b.paradas[b.paradas.length - 1].nombre },
+    persona: { nombre: `${n.nombres} ${n.apellidos}`, ci: n.ci, recinto: n.parada.nombre },
     resumen: {
       distanciaKm,
       enMovimientoMin: Math.round(Math.max(0, Math.min(t, llegada) - salida) / 60_000),
@@ -882,8 +1026,9 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
 
   if (ruta === '/gps/historial') {
     const chofer = q.get('chofer_id') || q.get('choferId');
-    const buses = chofer ? e.buses.filter((b) => b.id === chofer) : e.buses;
-    return responder(buses.flatMap((b) => puntosBus(b, t)));
+    const desde = Number(q.get('desde')) || 0;
+    const lista = chofer ? e.notarios.filter((n) => n.id === chofer) : e.notarios;
+    return responder(lista.flatMap((n) => puntosNotario(n, t, desde)));
   }
 
   if (ruta === '/despliegue/rutas-mapa') {
@@ -1034,11 +1179,13 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
   if (ruta === '/demo/estado') return responder({ corrida: inicio(), ...(await puntosDemo(real)).estado });
 
   if (ruta === '/timeline/dispositivos') {
-    return responder({ dispositivos: e.buses.map((b) => ({ chofer_id: b.id, nombre: b.notario, ci: b.ci, placa: b.placa, puntos: puntosBus(b, t).length })) });
+    return responder({
+      dispositivos: e.notarios.map((n) => ({ chofer_id: n.id, nombre: `${n.nombres} ${n.apellidos}`, ci: n.ci, placa: n.bus.placa, puntos: puntosNotario(n, t).length })),
+    });
   }
   const tl = ruta.match(/^\/timeline\/([^/]+)$/);
   if (tl) {
-    const b = e.buses.find((x) => x.id === tl[1]);
+    const b = e.notarios.find((x) => x.id === tl[1]);
     if (!b) return responder({ message: 'Sin datos de ese celular en la demo.' }, 404);
     return responder(cronologia(e, b, t, q.get('fecha') || new Date(t).toISOString().slice(0, 10)));
   }
