@@ -18,7 +18,12 @@ class SesionStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("smre_cdl", Context.MODE_PRIVATE)
 
     var servidor: String
+        // Los túneles temporales (*.trycloudflare.com) cambian de nombre al
+        // reiniciarse y dejan la app sin conexión: se ignoran y se usa el
+        // servidor fijo de la compilación.
         get() = prefs.getString("servidor", "").orEmpty()
+            .takeUnless { it.contains("trycloudflare.com", ignoreCase = true) }
+            .orEmpty()
         set(value) = prefs.edit().putString("servidor", value.trim()).apply()
 
     fun guardar(token: String, operador: JSONObject): SesionCdl {

@@ -12,8 +12,8 @@ android {
         applicationId = "bo.gob.ted.smre_cdl"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.1.0"
+        versionCode = 9
+        versionName = "1.1.1"
         resourceConfigurations += listOf("es", "en")
         // Servidor del SMRE. Por defecto la IP LAN de pruebas; en campo se
         // reemplaza por la URL HTTPS del túnel/VPN institucional desde la
