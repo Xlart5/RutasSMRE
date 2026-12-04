@@ -46,8 +46,6 @@ import smre.chofer.service.TrackingService
 import smre.chofer.sync.SyncScheduler
 import java.io.File
 
-/** Radio de geocerca del SMRE, alineado con el servidor (metros). */
-private const val RADIO_GEOCERCA_M = 300.0
 
 data class RegistroUiState(
     val guardando: Boolean = false,
@@ -115,9 +113,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val viajeUi = MutableStateFlow(ViajeUiState())
     val rutaRecinto = MutableStateFlow<RutaRecinto?>(null)
     val rutaZona = MutableStateFlow<RutaZona?>(null)
-    /** Recinto detectado automáticamente dentro de la geocerca de 300 m. */
-    val recintoCercano = MutableStateFlow<Lugar?>(null)
-    private var ultimoAvisoRecinto: String? = null
     val rutaZonaError = MutableStateFlow<String?>(null)
     val cargandoRutaZona = MutableStateFlow(false)
     val sincronizando = MutableStateFlow(false)
@@ -163,7 +158,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     delay(5_000)
                     if (bloqueo.value == null && !cargando.value) {
                         cargarDatos()
-                        revisarGeocercaRecinto()
                     }
                 }
             }
@@ -992,67 +986,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cargando = false,
             registrando = false,
         )
-    }
-
-    /** Oculta el aviso actual sin volver a mostrarlo hasta salir de la zona. */
-    fun descartarAvisoRecinto() {
-        recintoCercano.value = null
-    }
-
-    /**
-     * Detecta entrada a la geocerca de 300 m de cualquier recinto del catálogo
-     * (o del destino calculado) y expone el recinto para que la UI lo avise.
-     * Usa histéresis de 350 m para que el diálogo no parpadee en el borde.
-     */
-    private suspend fun revisarGeocercaRecinto() {
-        val pos = ubicacionActual() ?: return
-        val reg = registro.value ?: store.registroActual() ?: return
-
-        val candidatos = maletaUi.value.recintos
-            .filter {
-                it.tipo == "recinto" && it.latitud != null && it.longitud != null &&
-                    it.latitud!!.isFinite() && it.longitud!!.isFinite()
-            }
-            .toMutableList()
-
-        rutaRecinto.value?.let { r ->
-            if (candidatos.none { it.codigo == r.destinoCodigo }) {
-                candidatos.add(
-                    Lugar(
-                        id = -1,
-                        codigo = r.destinoCodigo,
-                        nombre = r.destinoNombre,
-                        tipo = "recinto",
-                        latitud = r.destinoLat,
-                        longitud = r.destinoLon,
-                        circunscripcion = reg.circunscripcion,
-                        municipio = r.municipio,
-                        provincia = r.provincia,
-                    ),
-                )
-            }
-        }
-        if (candidatos.isEmpty()) return
-
-        val distancias = candidatos.map { lugar ->
-            lugar to distanciaMetros(
-                pos.first,
-                pos.second,
-                lugar.latitud!!,
-                lugar.longitud!!,
-            )
-        }
-        val dentro = distancias.filter { it.second <= RADIO_GEOCERCA_M }
-            .minByOrNull { it.second }
-        if (dentro != null) {
-            if (ultimoAvisoRecinto != dentro.first.codigo) {
-                ultimoAvisoRecinto = dentro.first.codigo
-                recintoCercano.value = dentro.first
-            }
-        } else if (distancias.minOf { it.second } > RADIO_GEOCERCA_M + 50) {
-            ultimoAvisoRecinto = null
-            if (recintoCercano.value != null) recintoCercano.value = null
-        }
     }
 
     private suspend fun ubicacionActual(): Pair<Double, Double>? {
