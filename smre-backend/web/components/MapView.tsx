@@ -6,6 +6,7 @@ import { io } from 'socket.io-client';
 import { apiFetch, API_URL } from '../lib/api';
 import { SEVERIDAD, TIPO_ALERTA } from '../lib/alertas';
 import { token } from '../lib/auth';
+import { demoActivo, iniciarSimulacro } from '../lib/demo';
 
 /**
  * Mapa en vivo: el recorrido GPS de cada dispositivo tal cual llega, su
@@ -42,7 +43,22 @@ type Capa = {
   linea: L.Polyline;
   marcador: L.Marker;
   puntos: LatLon[];
+  /** Animación en curso del marcador (demo). */
+  anim?: number;
 };
+
+/** Desliza el marcador hasta `destino` en `ms`, en lugar de saltar. */
+function deslizar(capa: Capa, destino: LatLon, ms: number) {
+  if (capa.anim) cancelAnimationFrame(capa.anim);
+  const desde = capa.marcador.getLatLng();
+  const t0 = performance.now();
+  const paso = (ahora: number) => {
+    const f = Math.min(1, (ahora - t0) / ms);
+    capa.marcador.setLatLng([desde.lat + (destino[0] - desde.lat) * f, desde.lng + (destino[1] - desde.lng) * f]);
+    capa.anim = f < 1 ? requestAnimationFrame(paso) : undefined;
+  };
+  capa.anim = requestAnimationFrame(paso);
+}
 
 type Zona = { circunscripcion: number | null; provincia: string | null; municipio: string | null };
 
@@ -103,6 +119,14 @@ function IconRoute() {
   );
 }
 
+function IconPlay() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 4.5v15l12-7.5-12-7.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function escaparHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 }
@@ -150,6 +174,9 @@ export default function MapView() {
   const [fMun, setFMun] = useState('');
   const [rutas, setRutas] = useState<RutaMapa[]>([]);
   const [rutaAislada, setRutaAislada] = useState('');
+  const [demo] = useState(() => demoActivo());
+  const [simulacro, setSimulacro] = useState<{ total: number; enCdl: number; enCamino: number; llegaron: number; origen: string } | null>(null);
+  const corridaRef = useRef<number | null>(null);
   const hayFiltroZona = !!(fCirc || fProv || fMun);
 
   const beep = useCallback(() => {
@@ -237,7 +264,7 @@ export default function MapView() {
    * Agrega un punto recibido por WebSocket o cargado del historial.
    * `event_id` evita duplicar el mismo punto si llega por las dos vías.
    */
-  const procesarPunto = useCallback((p: Punto, moverMapa = true) => {
+  const procesarPunto = useCallback((p: Punto, moverMapa = true, suave = false) => {
     const mapa = mapaRef.current;
     if (!mapa || !p || !Number.isFinite(p.latitud) || !Number.isFinite(p.longitud)) return;
 
@@ -270,7 +297,8 @@ export default function MapView() {
     capa.puntos.push(punto);
     capa.halo.addLatLng(punto);
     capa.linea.addLatLng(punto);
-    capa.marcador.setLatLng(punto);
+    if (suave && capa.puntos.length > 1) deslizar(capa, punto, 950);
+    else capa.marcador.setLatLng(punto);
     const nombre = nombresRef.current.get(clave) ?? `Dispositivo ${corto(p.chofer_id)}`;
     capa.marcador.setTooltipContent(
       `<b>${escaparHtml(nombre)}</b><br/>${(p.velocidad_kmh ?? 0).toFixed(0)} km/h · ${hora(p.timestamp_evento)}`,
@@ -285,6 +313,7 @@ export default function MapView() {
   // Historial reciente: la última posición conocida aunque el teléfono no esté
   // enviando puntos en este momento.
   useEffect(() => {
+    if (demo) return;
     let cancelado = false;
     const cargar = async () => {
       try {
@@ -303,10 +332,11 @@ export default function MapView() {
       cancelado = true;
       window.clearInterval(t);
     };
-  }, [procesarPunto]);
+  }, [demo, procesarPunto]);
 
   // Tiempo real
   useEffect(() => {
+    if (demo) return;
     const socket = io(`${API_URL}/gps`, {
       transports: ['websocket'],
       auth: (cb) => cb({ token: token() || '' }),
@@ -322,7 +352,61 @@ export default function MapView() {
     return () => {
       socket.disconnect();
     };
-  }, [beep, procesarPunto]);
+  }, [demo, beep, procesarPunto]);
+
+  /** Borra los recorridos dibujados (al empezar otra corrida del simulacro). */
+  const limpiarRecorridos = useCallback(() => {
+    capasRef.current.forEach((c) => {
+      if (c.anim) cancelAnimationFrame(c.anim);
+      c.halo.remove();
+      c.linea.remove();
+      c.marcador.remove();
+    });
+    capasRef.current.clear();
+    vistosRef.current.clear();
+  }, []);
+
+  // Demo: los vehículos de prueba avanzan cada segundo y las alertas aparecen
+  // a medida que pasan por su ruta.
+  useEffect(() => {
+    if (!demo) return;
+    let vivo = true;
+    let vuelta = 0;
+    const paso = async () => {
+      try {
+        const est = await apiFetch('/demo/estado').then((r) => r.json());
+        if (!vivo) return;
+        if (corridaRef.current !== null && corridaRef.current !== est.corrida) limpiarRecorridos();
+        corridaRef.current = est.corrida;
+        setSimulacro(est);
+        const pts = (await apiFetch('/gps/historial').then((r) => r.json())) as Punto[];
+        if (!vivo) return;
+        pts.forEach((p) => procesarPunto(p, false, vuelta > 0));
+        // La primera vez se encuadra todo el despliegue de prueba.
+        if (vuelta === 0 && pts.length > 1 && mapaRef.current) {
+          mapaRef.current.fitBounds(L.latLngBounds(pts.map((p) => [p.latitud, p.longitud] as LatLon)), { padding: [60, 60], maxZoom: 15 });
+          seguirRef.current = false;
+          setSeguir(false);
+        }
+        if (vuelta++ % 4 === 0) {
+          const al = (await apiFetch('/alertas?limite=40').then((r) => r.json())) as Alerta[];
+          if (!vivo) return;
+          setAlertas((prev) => {
+            if (al.some((a) => a.estado === 'abierta' && !prev.some((x) => x.id === a.id))) beep();
+            return al;
+          });
+        }
+      } catch {
+        /* la demo sigue en el próximo paso */
+      }
+    };
+    void paso();
+    const t = window.setInterval(() => void paso(), 1_000);
+    return () => {
+      vivo = false;
+      window.clearInterval(t);
+    };
+  }, [demo, beep, procesarPunto, limpiarRecorridos]);
 
   // Alertas recientes
   useEffect(() => {
@@ -490,6 +574,20 @@ export default function MapView() {
     if (next) beep();
   };
 
+  /** Simulacro: todos vuelven al CDL y salen hacia sus recintos con la ruta a la vista. */
+  const probarRutas = () => {
+    iniciarSimulacro();
+    limpiarRecorridos();
+    setAlertas([]);
+    setRutaAislada('');
+    setMostrarRuta(true);
+    seguirRef.current = false;
+    setSeguir(false);
+    const mapa = mapaRef.current;
+    const pts = rutas.flatMap((r) => r.geometria);
+    if (mapa && pts.length > 1) mapa.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15 });
+  };
+
   const abiertas = alertas.filter((a) => a.estado === 'abierta').length;
   const textoRuta = mostrarRuta ? 'Ocultar la ruta asignada' : 'Mostrar la ruta asignada';
 
@@ -538,6 +636,12 @@ export default function MapView() {
           <IconBell off={!sonido} />
           Sonido
         </button>
+        {demo && (
+          <button type="button" className="btn btn-gold" onClick={probarRutas} title="Todos los vehículos salen del CDL hacia sus recintos">
+            <IconPlay />
+            Probar las rutas
+          </button>
+        )}
       </div>
 
       {/* Herramientas · móvil */}
@@ -585,6 +689,11 @@ export default function MapView() {
         >
           <IconBell off={!sonido} />
         </button>
+        {demo && (
+          <button type="button" className="btn btn-icon btn-gold" onClick={probarRutas} aria-label="Probar las rutas" title="Probar las rutas">
+            <IconPlay />
+          </button>
+        )}
       </div>
 
       {filtroAbierto && (
@@ -599,6 +708,14 @@ export default function MapView() {
               Limpiar
             </button>
           </div>
+        </div>
+      )}
+
+      {demo && simulacro && !hayFiltroZona && !aislada && (
+        <div className="map-zona glass" role="status" aria-live="polite">
+          <span>
+            <b>Demo</b> · {simulacro.enCdl} en el CDL · {simulacro.enCamino} en camino · {simulacro.llegaron} de {simulacro.total} llegaron
+          </span>
         </div>
       )}
 

@@ -4,6 +4,7 @@ import { io, Socket } from 'socket.io-client';
 import AppShell from '../components/AppShell';
 import type { PuntoEnVivo } from '../components/MapaEnVivo';
 import { API_URL, apiFetch } from '../lib/api';
+import { demoActivo } from '../lib/demo';
 import { token } from '../lib/auth';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
@@ -127,6 +128,12 @@ export default function DesplieguePage() {
 
   useEffect(() => {
     if (!autorizado) return;
+    // Demo: sin WebSocket; las posiciones de prueba se piden cada 2 s.
+    if (demoActivo()) {
+      setConexion('conectado');
+      const t = window.setInterval(() => void cargar(), 2_000);
+      return () => window.clearInterval(t);
+    }
     const socket = io(`${API_URL}/gps`, { transports: ['websocket'], auth: (cb) => cb({ token: token() || '' }) });
     socketRef.current = socket;
     socket.on('connect', () => {

@@ -4908,3 +4908,15 @@ span.contador-valor {
     transform: none;
   }
 }
+
+/* Botón y aviso del modo demo en la barra superior. */
+.tb-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .tb-demo .badge {
+    display: none;
+  }
+}

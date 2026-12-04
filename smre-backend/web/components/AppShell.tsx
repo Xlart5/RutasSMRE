@@ -13,6 +13,7 @@ import {
   IconoModulo,
 } from './Iconos';
 import UserMenu from './UserMenu';
+import { cambiarDemo, demoActivo } from '../lib/demo';
 
 // ------------------------------------------------------------------ tema
 
@@ -63,6 +64,29 @@ function Reloj() {
     <span className="tb-reloj" title="Hora del centro de monitoreo (Bolivia)">
       <time className="tabular">{hora}</time>
     </span>
+  );
+}
+
+// ----------------------------------------------------------------- demo
+
+/** «Probar demo»: todo el panel pasa a datos de prueba; nada se guarda. */
+function BotonDemo() {
+  const [activo, setActivo] = useState(false);
+  useEffect(() => setActivo(demoActivo()), []);
+  if (activo) {
+    return (
+      <span className="tb-demo" role="status">
+        <span className="badge badge-warn">Modo demo · datos de prueba</span>
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => cambiarDemo(false)}>
+          Salir de la demo
+        </button>
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="btn btn-outline btn-sm" onClick={() => cambiarDemo(true)} title="Ver el panel con datos de prueba, sin tocar los datos reales">
+      Probar demo
+    </button>
   );
 }
 
@@ -436,6 +460,7 @@ export default function AppShell({ children, scroll = true, bleed = false }: Pro
               <span className="tb-buscar__texto">Ir a un módulo</span>
               <kbd>{atajo}</kbd>
             </button>
+            <BotonDemo />
             <Reloj />
             <ThemeButton />
           </div>
