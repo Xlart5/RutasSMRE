@@ -216,6 +216,8 @@ data class MiViaje(
     val rutaEstado: String?,
     val paradas: List<ParadaViaje>,
     val maletas: List<MaletaViaje>,
+    /** Las maletas de este notario: recibidas en su recinto y, sin código, las que le faltan. */
+    val misMaletas: List<MaletaViaje> = emptyList(),
     val puedeIniciar: Boolean,
     val motivo: String?,
     val iniciado: Boolean,

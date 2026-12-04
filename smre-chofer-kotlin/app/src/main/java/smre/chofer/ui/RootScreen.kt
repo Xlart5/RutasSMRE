@@ -60,7 +60,7 @@ import smre.chofer.ui.recinto.VerificarRecintoScreen
 import smre.chofer.ui.viaje.MiViajeScreen
 import smre.chofer.ui.viaje.SubirMaletasScreen
 import smre.chofer.ui.cronologia.CronologiaScreen
-import smre.chofer.ui.maletas.MaletasScreen
+import smre.chofer.ui.maletas.MisMaletasScreen
 import smre.chofer.ui.onboarding.OnboardingScreen
 import smre.chofer.ui.perfil.PerfilScreen
 import smre.chofer.ui.theme.Gold
@@ -158,7 +158,7 @@ fun RootScreen(vm: AppViewModel) {
                             onCronologia = { mostrarCronologia = true },
                         )
                         Tab.RECORRIDO -> TrackScreen(vm)
-                        Tab.MALETAS -> MaletasScreen(vm)
+                        Tab.MALETAS -> MisMaletasScreen(vm)
                         Tab.ALERTAS -> AlertasScreen(vm)
                         Tab.RUTA -> RutaScreen(vm)
                         Tab.PERFIL -> PerfilScreen(vm)

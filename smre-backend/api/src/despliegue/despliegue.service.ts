@@ -85,7 +85,7 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
    */
   async miViaje(choferId: string) {
     const notario = await this.notario(choferId);
-    const [ruta, cupoQ, maletas, mias] = await Promise.all([
+    const [ruta, cupoQ, maletas, mias, propias] = await Promise.all([
       notario.ruta_id ? this.ruta(notario.ruta_id, notario.recinto_id) : Promise.resolve(null),
       this.db.pool.query(
         `SELECT count(*)::int AS n FROM mesas m JOIN notarios n ON n.id = m.notario_id
@@ -103,6 +103,15 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
       this.db.pool.query(
         `SELECT (SELECT count(*)::int FROM mesas WHERE notario_id = $1) AS cupo,
                 (SELECT count(*)::int FROM maletas WHERE notario_id = $1 AND estado <> 'registrada') AS entregadas`,
+        [notario.id],
+      ),
+      // Las que este notario ya recibió en su recinto (y su retorno), en el orden en que llegaron.
+      this.db.pool.query(
+        `SELECT mt.codigo_qr AS codigo, mt.estado
+         FROM maletas mt
+         WHERE mt.notario_id = $1 AND mt.estado IN ('en_recinto', 'en_retorno', 'en_cdl')
+         ORDER BY (SELECT min(e.creado_en) FROM maleta_eventos e
+                   WHERE e.maleta_id = mt.id AND e.tipo = 'llegada_recinto') NULLS LAST, mt.codigo_qr`,
         [notario.id],
       ),
     ]);
@@ -126,6 +135,11 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
       },
       ruta,
       maletas: lista,
+      /** Maletas de este notario: las que ya recibió y, en blanco, las que le faltan. */
+      misMaletas: [
+        ...propias.rows.map((m) => ({ codigo: m.codigo, estado: m.estado })),
+        ...Array.from({ length: Math.max(0, mias.rows[0].cupo - propias.rows.length) }, () => ({ codigo: null, estado: null })),
+      ],
       resumen: {
         total: cupo,
         sinRegistrar: 0,

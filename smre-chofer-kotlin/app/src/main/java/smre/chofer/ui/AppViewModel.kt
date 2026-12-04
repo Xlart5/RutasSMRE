@@ -66,6 +66,8 @@ data class ViajeUiState(
     val datos: MiViaje? = null,
     val error: String? = null,
     val aviso: String? = null,
+    /** Código de la última maleta escaneada en «Mis maletas», para resaltarla. */
+    val ultimaEscaneada: String? = null,
 )
 
 data class MaletaUiState(
@@ -565,6 +567,67 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Escaneo en «Mis maletas»: la maleta pasa directo a su siguiente estado
+     * (llegada al recinto, salida de regreso o llegada al CDL), sin pantallas
+     * de confirmación. El servidor valida la geocerca y que sea del vehículo.
+     */
+    fun escanearEntrega(payload: String) {
+        val limpio = payload.trim()
+        if (limpio.isEmpty() || viajeUi.value.trabajando) return
+        viewModelScope.launch {
+            viajeUi.value = viajeUi.value.copy(trabajando = true, error = null, aviso = null)
+            val pos = posicionFresca()
+            if (pos == null) {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, error = "Active el GPS: la entrega exige estar en su recinto.")
+                return@launch
+            }
+            val v = conToken { api.validarQr(limpio, pos.first, pos.second) }
+            val j = v.json()
+            if (!v.ok || j == null) {
+                viajeUi.value = viajeUi.value.copy(trabajando = false, error = v.mensaje())
+                return@launch
+            }
+            val codigo = j.optString("codigo")
+            val siguiente = j.optString("siguienteEvento").takeIf { it.isNotBlank() && it != "null" }
+            val mensaje = j.optString("mensaje")
+            when {
+                j.optBoolean("esAjena") -> viajeUi.value = viajeUi.value.copy(trabajando = false, error = mensaje, ultimaEscaneada = null)
+                !j.optBoolean("existe") -> viajeUi.value = viajeUi.value.copy(
+                    trabajando = false,
+                    error = "La maleta $codigo no está registrada en el CDL.",
+                    ultimaEscaneada = null,
+                )
+                siguiente == null -> viajeUi.value = viajeUi.value.copy(
+                    trabajando = false,
+                    aviso = "La maleta $codigo ya volvió al CDL.",
+                    ultimaEscaneada = codigo,
+                )
+                siguiente in setOf("registro", "salida_cdl", "en_camino") -> viajeUi.value = viajeUi.value.copy(
+                    trabajando = false,
+                    error = "La maleta $codigo todavía no subió al bus. Escanéela en «Subir maletas al bus».",
+                    ultimaEscaneada = null,
+                )
+                !j.optBoolean("puedeAvanzar") -> viajeUi.value = viajeUi.value.copy(trabajando = false, error = mensaje, ultimaEscaneada = null)
+                else -> {
+                    val r = conToken { api.registrarEventoMaleta(codigo, siguiente, pos.first, pos.second, null, null, null) }
+                    viajeUi.value = if (r.ok) {
+                        val hecho = when (siguiente) {
+                            "llegada_recinto" -> "entregada en su recinto"
+                            "salida_recinto" -> "sale de regreso al CDL"
+                            "llegada_cdl" -> "devuelta al CDL"
+                            else -> "registrada"
+                        }
+                        viajeUi.value.copy(trabajando = false, aviso = "Maleta $codigo $hecho.", ultimaEscaneada = codigo)
+                    } else {
+                        viajeUi.value.copy(trabajando = false, error = r.mensaje(), ultimaEscaneada = null)
+                    }
+                }
+            }
+            cargarMiViaje()
+        }
+    }
+
     /** Inicia el recorrido en el servidor y, si lo acepta, enciende el GPS. */
     fun iniciarViaje() {
         if (viajeUi.value.trabajando) return
@@ -597,6 +660,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val texto = { o: JSONObject?, k: String -> o?.optString(k)?.takeIf { it.isNotBlank() && it != "null" } }
         val paradas = ruta?.optJSONArray("paradas")
         val maletas = j.optJSONArray("maletas")
+        val mias = j.optJSONArray("misMaletas")
         return MiViaje(
             notario = texto(n, "nombre").orEmpty(),
             recinto = texto(n, "recinto"),
@@ -622,6 +686,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             maletas = (0 until (maletas?.length() ?: 0)).map { i ->
                 val m = maletas!!.getJSONObject(i)
                 MaletaViaje(m.optInt("mesa"), texto(m, "codigo"), texto(m, "estado"))
+            },
+            misMaletas = (0 until (mias?.length() ?: 0)).map { i ->
+                val m = mias!!.getJSONObject(i)
+                MaletaViaje(i + 1, texto(m, "codigo"), texto(m, "estado"))
             },
             puedeIniciar = j.optBoolean("puedeIniciar"),
             motivo = texto(j, "motivo"),

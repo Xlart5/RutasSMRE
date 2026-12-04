@@ -2,7 +2,6 @@ package smre.chofer.ui.viaje
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,9 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,14 +46,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import smre.chofer.data.MaletaViaje
 import smre.chofer.ui.AppViewModel
 import smre.chofer.ui.components.Aviso
 import smre.chofer.ui.components.BotonPrincipal
-import smre.chofer.ui.components.BotonSecundario
 import smre.chofer.ui.components.Tarjeta
-import smre.chofer.ui.maletas.EscanerQr
 import smre.chofer.ui.theme.Gold
 import smre.chofer.ui.theme.Ink
 import smre.chofer.ui.theme.Muted
@@ -79,35 +71,20 @@ private fun lista(estado: String?) = estado != null && estado != "registrada"
 
 /**
  * Día del despliegue: el notario ve su vehículo, su ruta y las maletas del
- * vehículo; las escanea al subirlas al bus y, cuando están todas a bordo,
- * inicia el recorrido (se enciende el GPS). Cada notario se hace cargo de
+ * vehículo (se escanean en «Subir maletas al bus») y, cuando están todas a
+ * bordo, inicia el recorrido (se enciende el GPS). Cada notario se hace cargo de
  * las suyas al bajarlas en su recinto.
  */
 @Composable
 fun MiViajeScreen(vm: AppViewModel, onCerrar: () -> Unit) {
     val ui by vm.viajeUi.collectAsState()
     val contexto = LocalContext.current
-    var escaner by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { vm.cargarMiViaje() }
-    BackHandler(onBack = { if (escaner) escaner = false else onCerrar() })
+    BackHandler(onBack = onCerrar)
 
-    val permisoCamara = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) escaner = true
-    }
     val permisoGps = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.any { it }) vm.iniciarViaje()
-    }
-
-    if (escaner) {
-        EscanerQr(
-            onCodigo = { valor ->
-                escaner = false
-                vm.escanearMiMaleta(valor)
-            },
-            onCerrar = { escaner = false },
-        )
-        return
     }
 
     val v = ui.datos
@@ -224,18 +201,12 @@ fun MiViajeScreen(vm: AppViewModel, onCerrar: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 v.maletas.forEach { FilaMaleta(it) }
-                if (!v.iniciado) {
-                    Spacer(Modifier.height(10.dp))
-                    BotonSecundario(
-                        texto = if (ui.trabajando) "Procesando…" else "Escanear maletas al subir",
-                        icono = Icons.Filled.QrCodeScanner,
-                        habilitado = !ui.trabajando,
-                        onClick = {
-                            val concedido = ContextCompat.checkSelfPermission(contexto, Manifest.permission.CAMERA) ==
-                                PackageManager.PERMISSION_GRANTED
-                            if (concedido) escaner = true else permisoCamara.launch(Manifest.permission.CAMERA)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
+                if (!v.iniciado && listas < v.maletas.size) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Las maletas se escanean en «Subir maletas al bus».",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted,
                     )
                 }
             }

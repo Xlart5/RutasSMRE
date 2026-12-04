@@ -236,7 +236,7 @@ fun HomeScreen(
                 detalle = if (stats.maletasPendientes > 0) {
                     "${stats.maletasPendientes} movimientos por enviar"
                 } else {
-                    "Entrega en el recinto y retorno al CDL"
+                    "Escanee cada maleta al bajarla en su recinto"
                 },
                 onClick = onIrAMaletas,
             )
