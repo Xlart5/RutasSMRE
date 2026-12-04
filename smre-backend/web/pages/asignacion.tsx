@@ -1,9 +1,8 @@
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppShell from '../components/AppShell';
 import { API_URL, apiFetch } from '../lib/api';
 import { claims, token } from '../lib/auth';
-import { leerCsv, normalizar } from '../lib/csv';
 import { colorDistancia, type LineaMapa } from '../lib/mapa';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
@@ -104,8 +103,9 @@ function Kpi({ etiqueta, valor, color, sufijo }: { etiqueta: string; valor?: num
 }
 
 /**
- * Asignación de mesas (maletas) a notarios según su domicilio: cada notario
- * recibe de 3 a 6 mesas de un solo recinto, lo más cerca posible de su casa.
+ * Notarios responsables: cada notario se hace cargo de 3 a 6 maletas de un
+ * solo recinto, lo más cerca posible de su casa. La cantidad de maletas de
+ * cada recinto viene del OEP y se ajusta en Recintos.
  */
 export default function AsignacionPage() {
   const autorizado = useRequireAuth();
@@ -125,7 +125,6 @@ export default function AsignacionPage() {
   const [orden, setOrden] = useState<'nombre' | 'distancia'>('distancia');
   const [pagina, setPagina] = useState(1);
   const [elegido, setElegido] = useState<string | null>(null);
-  const archivoRef = useRef<HTMLInputElement>(null);
 
   const cargarLote = useCallback(async (id: string) => {
     const [rl, rm] = await Promise.all([apiFetch(`/asignacion/lotes/${id}`), apiFetch(`/asignacion/lotes/${id}/mapa`)]);
@@ -181,22 +180,6 @@ export default function AsignacionPage() {
     }
   };
 
-  const importarMesas = async (archivo: File) => {
-    const [encabezado, ...resto] = leerCsv(await archivo.text());
-    const col = (nombres: string[]) => (encabezado ?? []).findIndex((h) => nombres.includes(normalizar(h)));
-    const iCodigo = col(['codigo', 'codigorecinto', 'recinto']);
-    const iMesas = col(['mesas', 'nummesas', 'cantidadmesas']);
-    if (iCodigo < 0 || iMesas < 0) {
-      setError('El archivo debe tener las columnas "codigo" y "mesas".');
-      return;
-    }
-    const filas = resto.map((c) => ({ codigo: c[iCodigo]?.trim(), mesas: Number(c[iMesas]) }));
-    await ejecutar('importar', '/asignacion/mesas/importar', { filas }, (j) =>
-      `${j.actualizados} recintos actualizados` + (j.errores.length ? ` · ${j.errores.length} filas con error (p. ej. fila ${j.errores[0].fila}: ${j.errores[0].mensaje})` : ''),
-    false);
-    if (archivoRef.current) archivoRef.current.value = '';
-  };
-
   const exportar = async () => {
     if (!lote) return;
     const r = await fetch(`${API_URL}/asignacion/lotes/${lote.id}/export.csv`, {
@@ -232,7 +215,7 @@ export default function AsignacionPage() {
         hasta: l.hasta,
         color: colorDistancia(l.distanciaKm),
         titulo: l.nombre,
-        detalle: `${l.recinto} · ${l.mesas} mesas · ${l.distanciaKm} km`,
+        detalle: `${l.recinto} · ${l.mesas} maletas · ${l.distanciaKm} km`,
       })),
     [lineas],
   );
@@ -248,7 +231,7 @@ export default function AsignacionPage() {
 
   const moverMesa = (mesaId: string, numero: number) => {
     if (!lote || !elegido) return;
-    void ejecutar('mover', `/asignacion/lotes/${lote.id}/mover-mesa`, { mesaId: Number(mesaId), notarioId: elegido }, () => `Mesa ${numero} pasada a ${seleccion?.nombre}.`);
+    void ejecutar('mover', `/asignacion/lotes/${lote.id}/mover-mesa`, { mesaId: Number(mesaId), notarioId: elegido }, () => `Maleta ${numero} pasada a ${seleccion?.nombre}.`);
   };
 
   if (!autorizado) return null;
@@ -261,11 +244,11 @@ export default function AsignacionPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <h1 className="page-title">Asignación de maletas</h1>
+          <h1 className="page-title">Notarios responsables</h1>
           <p className="page-sub">
-            Cada mesa es una maleta. Cada notario recibe de 3 a 6 mesas de un solo
-            recinto, lo más cerca posible de su domicilio, y las mesas de un
-            recinto se reparten parejas entre sus notarios.
+            Cada notario se hace responsable de 3 a 6 maletas de un solo recinto,
+            lo más cerca posible de su domicilio. La cantidad de maletas de cada
+            recinto sale del OEP y se ajusta en Recintos.
           </p>
         </div>
         <div className="page-actions">
@@ -282,45 +265,14 @@ export default function AsignacionPage() {
             <h2 className="card-title">Preparación</h2>
             <div className="card-sub">
               {prep?.notarios_con_domicilio ?? 0} de {prep?.notarios ?? 0} notarios con domicilio ·{' '}
-              {prep?.recintos ?? 0} recintos no depurados ({prep?.recintos_sin_num_mesas ?? 0} sin cantidad de mesas) ·{' '}
-              {prep?.mesas_declaradas ?? 0} mesas declaradas · {prep?.mesas_generadas ?? 0} mesas creadas ·{' '}
-              {prep?.mesas_con_maleta ?? 0} con maleta registrada
+              {prep?.recintos ?? 0} recintos no depurados ({prep?.recintos_sin_num_mesas ?? 0} sin cantidad de maletas) ·{' '}
+              {prep?.mesas_declaradas ?? 0} maletas en total
             </div>
           </div>
         </div>
         {esAdmin && (
           <div className="card-body stack">
             <div className="toolbar">
-              <span className="label" style={{ minWidth: 220 }}>1 · Mesas por recinto (CSV: codigo;mesas)</span>
-              <input
-                ref={archivoRef}
-                className="file-input"
-                type="file"
-                accept=".csv,text/csv"
-                disabled={!!trabajando}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void importarMesas(f);
-                }}
-                aria-label="Archivo CSV de mesas por recinto"
-              />
-            </div>
-            <div className="toolbar">
-              <span className="label" style={{ minWidth: 220 }}>2 · Crear las mesas</span>
-              <button
-                className="btn btn-outline"
-                disabled={!!trabajando}
-                onClick={() =>
-                  void ejecutar('mesas', '/asignacion/mesas/generar', null, (j) =>
-                    `${j.mesasCreadas} mesas creadas · ${j.maletasEnlazadas} maletas enlazadas a su mesa` +
-                      (j.mesasSobrantes ? ` · ${j.mesasSobrantes} mesas exceden la cantidad declarada` : ''), false)
-                }
-              >
-                {trabajando === 'mesas' ? 'Creando…' : 'Crear mesas faltantes'}
-              </button>
-            </div>
-            <div className="toolbar">
-              <span className="label" style={{ minWidth: 220 }}>3 · Calcular la asignación</span>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <input type="checkbox" checked={soloHabilitados} onChange={(e) => setSoloHabilitados(e.target.checked)} />
                 Solo recintos ya habilitados
@@ -344,7 +296,7 @@ export default function AsignacionPage() {
         <>
           <section className="kpi-grid" style={{ marginTop: 16 }} aria-label="Indicadores de la propuesta">
             <Kpi etiqueta="Notarios" valor={m.notariosAsignados} color="var(--navy-600)" />
-            <Kpi etiqueta="Mesas asignadas" valor={m.mesasAsignadas} color="var(--ok-600)" />
+            <Kpi etiqueta="Maletas asignadas" valor={m.mesasAsignadas} color="var(--ok-600)" />
             <Kpi etiqueta="Sin notario" valor={m.mesasSinNotario} color={m.mesasSinNotario ? 'var(--danger-600)' : 'var(--ok-600)'} />
             <Kpi etiqueta="Promedio" valor={m.distanciaPromedioKm} sufijo="km" color="var(--blue-600)" />
             <Kpi etiqueta="Más lejano" valor={m.distanciaMaximaKm} sufijo="km" color="var(--gold-600)" />
@@ -359,7 +311,7 @@ export default function AsignacionPage() {
                   <span className={`badge ${ESTADO_LOTE[lote.estado].clase}`}>{ESTADO_LOTE[lote.estado].texto}</span>
                 </h2>
                 <div className="card-sub">
-                  Mesas por notario:{' '}
+                  Maletas por notario:{' '}
                   {Object.entries(m.cargaPorNotario).map(([k, v]) => `${v} con ${k}`).join(' · ')}
                   {m.notariosReserva > 0 && ` · ${m.notariosReserva} notarios en reserva`}
                 </div>
@@ -383,8 +335,8 @@ export default function AsignacionPage() {
                       className="btn btn-primary"
                       disabled={!!trabajando}
                       onClick={() => {
-                        const texto = `¿Confirmar? Se asignarán ${m.mesasAsignadas} mesas a ${m.notariosAsignados} notarios` +
-                          (m.mesasSinNotario ? ` y quedarán ${m.mesasSinNotario} mesas sin notario.` : '.') +
+                        const texto = `¿Confirmar? Se asignarán ${m.mesasAsignadas} maletas a ${m.notariosAsignados} notarios` +
+                          (m.mesasSinNotario ? ` y quedarán ${m.mesasSinNotario} maletas sin notario.` : '.') +
                           ' La asignación anterior se reemplaza (se puede revertir).';
                         if (window.confirm(texto)) {
                           void ejecutar('confirmar', `/asignacion/lotes/${lote.id}/confirmar`, null, () => 'Asignación confirmada.');
@@ -419,8 +371,8 @@ export default function AsignacionPage() {
           {esBorrador && seleccion && (
             <div className="alert alert-info" style={{ marginTop: 16, position: 'sticky', top: 70, zIndex: 5 }}>
               <span>
-                Seleccionado: <strong>{seleccion.nombre}</strong> ({seleccion.recinto_nombre}, mesas{' '}
-                {seleccion.mesas.join(', ')}). Pulse «Intercambiar» en otro notario, o toque una mesa de otro
+                Seleccionado: <strong>{seleccion.nombre}</strong> ({seleccion.recinto_nombre}, maletas{' '}
+                {seleccion.mesas.join(', ')}). Pulse «Intercambiar» en otro notario, o toque una maleta de otro
                 notario del mismo recinto para pasársela.{' '}
                 <button className="btn btn-outline btn-sm" onClick={() => setElegido(null)}>Cancelar</button>
               </span>
@@ -430,7 +382,7 @@ export default function AsignacionPage() {
           <section className="card fade-up" style={{ marginTop: 16 }}>
             <div className="card-head">
               <div>
-                <h2 className="card-title">Notarios y sus mesas</h2>
+                <h2 className="card-title">Notarios y sus maletas</h2>
                 <div className="card-sub">{filasFiltradas.length} notarios con estos filtros.</div>
               </div>
             </div>
@@ -459,7 +411,7 @@ export default function AsignacionPage() {
                       <th>Notario</th>
                       <th>Vive en</th>
                       <th>Recinto</th>
-                      <th>Mesas</th>
+                      <th>Maletas</th>
                       <th>Distancia</th>
                       {esBorrador && <th>Ajuste</th>}
                     </tr>
@@ -490,7 +442,7 @@ export default function AsignacionPage() {
                                     key={n}
                                     className="badge badge-blue"
                                     style={{ cursor: 'pointer', border: 0 }}
-                                    title={`Pasar la mesa ${n} a ${seleccion?.nombre}`}
+                                    title={`Pasar la maleta ${n} a ${seleccion?.nombre}`}
                                     onClick={() => moverMesa(f.mesa_ids[k], n)}
                                   >
                                     {n} →
@@ -539,7 +491,7 @@ export default function AsignacionPage() {
                 <div>
                   <h2 className="card-title">Pendientes</h2>
                   <div className="card-sub">
-                    Mesas que quedaron sin notario (faltan notarios cerca) y notarios que no hicieron falta.
+                    Maletas que quedaron sin notario (faltan notarios cerca) y notarios que no hicieron falta.
                   </div>
                 </div>
               </div>
@@ -547,7 +499,7 @@ export default function AsignacionPage() {
                 {lote.mesasSinNotario.length > 0 && (
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>Recinto sin cubrir</th><th>Mesas sin notario</th></tr></thead>
+                      <thead><tr><th>Recinto sin cubrir</th><th>Maletas sin notario</th></tr></thead>
                       <tbody>
                         {lote.mesasSinNotario.map((r) => (
                           <tr key={r.id}>
@@ -601,7 +553,7 @@ export default function AsignacionPage() {
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
-                  <tr><th>#</th><th>Estado</th><th>Creada</th><th>Confirmada</th><th>Notarios</th><th>Mesas</th><th>Sin notario</th><th /></tr>
+                  <tr><th>#</th><th>Estado</th><th>Creada</th><th>Confirmada</th><th>Notarios</th><th>Maletas</th><th>Sin notario</th><th /></tr>
                 </thead>
                 <tbody>
                   {historial.map((h) => (
@@ -620,7 +572,7 @@ export default function AsignacionPage() {
                             className="btn btn-outline btn-sm"
                             disabled={!!trabajando}
                             onClick={() => {
-                              if (window.confirm('¿Revertir? Notarios, mesas y maletas vuelven al estado anterior a esta asignación.')) {
+                              if (window.confirm('¿Revertir? Notarios y maletas vuelven al estado anterior a esta asignación.')) {
                                 void ejecutar('revertir', `/asignacion/lotes/${h.id}/revertir`, null, () => 'Asignación revertida.');
                               }
                             }}

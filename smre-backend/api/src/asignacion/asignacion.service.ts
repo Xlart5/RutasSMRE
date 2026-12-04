@@ -149,6 +149,9 @@ export class AsignacionService implements OnModuleInit {
   // ------------------------------------------------------- propuestas
 
   async generar(dto: GenerarAsignacionDto, actor: string) {
+    // La cantidad de maletas de cada recinto (num_mesas) es la que manda: se
+    // crean los lugares que falten antes de repartirlos entre los notarios.
+    await this.generarMesas();
     const estados = dto.soloHabilitados ? `('habilitado')` : `('pendiente', 'habilitado', 'observado')`;
     const [notarios, recintos, sinDomicilio] = await Promise.all([
       this.db.pool.query(

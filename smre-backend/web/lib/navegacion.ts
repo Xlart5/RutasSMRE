@@ -46,7 +46,7 @@ export const NAVEGACION: GrupoNav[] = [
     items: [
       { href: '/notarios', titulo: 'Notarios', descripcion: 'Registro, domicilio y vínculo con la app', icono: 'personas', claves: 'personal ci domicilio importar' },
       { href: '/recintos', titulo: 'Recintos', descripcion: 'Verificación, habilitación y depuración', icono: 'recinto', claves: 'verificar depurar checklist' },
-      { href: '/asignacion', titulo: 'Asignación de maletas', descripcion: 'Mesas y maletas por cercanía al domicilio', icono: 'caja', claves: 'mesas lotes cercania' },
+      { href: '/asignacion', titulo: 'Notarios responsables', descripcion: 'Quién lleva las maletas de cada recinto', icono: 'caja', claves: 'asignacion maletas lotes cercania' },
       { href: '/ugle', titulo: 'Vehículos UGLE', descripcion: 'Parque vehicular y capacidad de carga', icono: 'bus', claves: 'flota placa modelo chofer' },
       { href: '/ruteo', titulo: 'Generación de rutas', descripcion: 'Rutas con cada notario y todas sus maletas', icono: 'ruta', claves: 'ruteo vehiculos plan' },
     ],
