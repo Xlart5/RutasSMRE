@@ -182,7 +182,7 @@ fun VerificarRecintoScreen(vm: AppViewModel, onCerrar: () -> Unit) {
                     )
                     if (datos.misMesas.isNotEmpty()) {
                         Text(
-                            "Sus mesas (maletas): ${datos.misMesas.joinToString(", ")}",
+                            "Usted lleva ${datos.misMesas.size} ${if (datos.misMesas.size == 1) "maleta" else "maletas"} a este recinto",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Ink,
                             fontWeight = FontWeight.Bold,

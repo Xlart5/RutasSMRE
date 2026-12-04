@@ -98,7 +98,12 @@ try {
     Remove-Item Env:SMRE_BASE_URL, Env:SMRE_BASE_URL_AUTH -ErrorAction SilentlyContinue
     Pop-Location
   }
-  if ($codigo -ne 0) { throw 'Falló la prueba e2e' }
+  if ($codigo -ne 0) {
+    # Últimas líneas de la API: muestran la causa de un error 500.
+    docker logs --tail 60 smre-api-e2e *> (Join-Path $env:TEMP "smre-e2e-api.log")
+    Write-Host "Registro de la API: $(Join-Path $env:TEMP "smre-e2e-api.log")"
+    throw 'Falló la prueba e2e'
+  }
   Write-Host 'Todas las pruebas pasaron.' -ForegroundColor Green
 } finally {
   Remove-Contenedores

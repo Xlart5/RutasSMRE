@@ -104,7 +104,7 @@ test('2. dos notarios se registran desde la app con su domicilio', async () => {
   assert.equal((lista.items ?? lista).length, 2);
 });
 
-test('3. mesas por recinto y maletas registradas que se enlazan a cada mesa', async () => {
+test('3. maletas por recinto (dato del OEP) y maletas registradas sin recinto', async () => {
   const imp = await ok('POST', '/asignacion/mesas/importar', {
     filas: [{ codigo: e.r1.codigo, mesas: 4 }, { codigo: e.r2.codigo, mesas: 3 }],
   });
@@ -112,25 +112,19 @@ test('3. mesas por recinto y maletas registradas que se enlazan a cada mesa', as
   const gen = await ok('POST', '/asignacion/mesas/generar', {});
   assert.equal(gen.mesasCreadas, 7);
 
-  for (const [recinto, n] of [[e.r1, 4], [e.r2, 3]]) {
-    for (let k = 0; k < n; k++) {
-      const m = await ok('POST', '/maletas', {
-        recinto: { codigo: recinto.codigo, nombre: recinto.nombre, latitud: recinto.latitud, longitud: recinto.longitud },
-        descripcion: 'Maleta e2e',
-      });
-      e.maletas.push({ codigo: m.codigo_qr ?? m.codigo, payload: m.qrPayload, recintoId: recinto.id });
-    }
+  e.cupo = { [e.r1.id]: 4, [e.r2.id]: 3 };
+  // El OEP no informa qué maleta va a cada recinto: se registran sin recinto.
+  for (let k = 0; k < 7; k++) {
+    const m = await ok('POST', '/maletas', { descripcion: 'Maleta e2e' });
+    e.maletas.push({ codigo: m.codigo_qr ?? m.codigo, payload: m.qrPayload });
   }
   const prep = await ok('GET', '/asignacion/preparacion');
   assert.equal(prep.mesas_generadas, 7);
-  assert.equal(prep.mesas_con_maleta, 7, 'cada maleta queda enlazada a una mesa de su recinto');
+  assert.equal(prep.mesas_con_maleta, 0, 'ninguna maleta queda preasignada');
 });
 
 test('3b. el TED ajusta la cantidad de maletas de un recinto (+1 / −1)', async () => {
   const ruta = `/recintos/${e.r1.id}/mesas`;
-  // Bajar a 3 dejaría sin mesa a una maleta ya enlazada: se rechaza.
-  const ocupada = await api('PATCH', ruta, { numMesas: 3 });
-  assert.equal(ocupada.status, 409, JSON.stringify(ocupada.datos));
   assert.equal((await api('PATCH', ruta, { numMesas: -1 })).status, 400);
   assert.equal((await api('PATCH', ruta, { numMesas: 201 })).status, 400);
 
@@ -145,6 +139,7 @@ test('3b. el TED ajusta la cantidad de maletas de un recinto (+1 / −1)', async
   assert.equal(d.mesas, 4);
   const cambios = d.eventos.filter((x) => x.tipo === 'maletas');
   assert.equal(cambios.length, 3);
+  e.maletasR1 = ruta;
   assert.deepEqual([cambios[0].detalle.anterior, cambios[0].detalle.nuevo], [5, 4]);
   assert.equal((await ok('GET', '/asignacion/preparacion')).mesas_generadas, 7);
 });
@@ -158,6 +153,9 @@ test('4. asignación por cercanía: cada notario recibe las mesas de su zona (3 
   }
   assert.ok(gen.metricas.distanciaMaximaKm < 2, 'cada notario queda cerca de su domicilio');
   await ok('POST', `/asignacion/lotes/${gen.loteId}/confirmar`, {});
+  // Bajar la cantidad dejaría sin lugar a un notario ya asignado: se rechaza.
+  const ocupada = await api('PATCH', e.maletasR1, { numMesas: 3 });
+  assert.equal(ocupada.status, 409, JSON.stringify(ocupada.datos));
   for (const n of e.notarios) {
     const mio = await ok('GET', '/recintos/mi-recinto', null, n.token);
     assert.equal(String(mio.recinto?.id), String(n.recinto.id), 'cada notario queda en el recinto de su domicilio');
@@ -218,12 +216,11 @@ test('7. generación de rutas: los notarios viajan con TODAS sus maletas', async
   for (const n of e.notarios) {
     const viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
     assert.ok(viaje.ruta, `notario sin vehículo: ${JSON.stringify(gen)}`);
-    const propias = e.maletas.filter((m) => String(m.recintoId) === String(n.recinto.id)).length;
-    assert.equal(viaje.maletas.length, propias, 'viaja con TODAS sus maletas');
+    assert.equal(viaje.maletas.length, e.cupo[n.recinto.id], 'viaja con TODAS sus maletas');
   }
 });
 
-test('8. día del despliegue: escaneo de SUS maletas, inicio del viaje y GPS en vivo', async () => {
+test('8. día del despliegue: recibe N maletas en el CDL, inicio del viaje y GPS en vivo', async () => {
   const n = e.notarios[0];
   let viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
   assert.ok(viaje.ruta, 'el notario ve su vehículo y su ruta');
@@ -232,19 +229,29 @@ test('8. día del despliegue: escaneo de SUS maletas, inicio del viaje y GPS en 
   assert.equal((await api('POST', '/despliegue/iniciar', { lat: e.cdl.latitud ?? -17.334, lon: e.cdl.longitud ?? -66.23 }, n.token)).status, 409);
 
   const cdl = { latitud: -17.3340774, longitud: -66.2307009 };
-  // Una maleta de OTRO notario se rechaza.
-  const ajena = e.maletas.find((m) => String(m.recintoId) !== String(n.recinto.id));
-  const rechazo = await api('POST', `/maletas/${ajena.codigo}/evento`, salida(cdl), n.token);
-  assert.ok(rechazo.status >= 400 && rechazo.status < 500, `maleta ajena → ${rechazo.status}`);
+  // Otro notario recibe una maleta: queda a su cargo y el primero no la puede tomar.
+  const otro = e.notarios[1];
+  const deOtro = e.maletas[6];
+  await ok('POST', `/maletas/${deOtro.codigo}/evento`, salida(cdl), otro.token);
+  const rechazo = await api('POST', `/maletas/${deOtro.codigo}/evento`, salida(cdl), n.token);
+  assert.equal(rechazo.status, 403, `maleta de otro notario → ${rechazo.status}`);
+  const v = await ok('POST', '/maletas/validar', { payload: deOtro.payload, ...cdl }, n.token);
+  assert.equal(v.esAjena, true);
 
-  for (const m of viaje.maletas) {
-    const propia = e.maletas.find((x) => x.codigo === (m.codigo ?? m.codigo_qr));
-    assert.ok(propia, `maleta ${JSON.stringify(m)} desconocida`);
+  // Recibe 4 maletas cualesquiera (su cantidad); la quinta se rechaza.
+  e.mias = e.maletas.slice(0, 4);
+  for (const m of e.mias) {
     // Igual que la app: valida el QR firmado y registra la salida del CDL.
-    await ok('POST', '/maletas/validar', { payload: propia.payload, ...cdl }, n.token);
-    await ok('POST', `/maletas/${propia.codigo}/evento`, salida(cdl), n.token);
+    const val = await ok('POST', '/maletas/validar', { payload: m.payload, ...cdl }, n.token);
+    assert.equal(val.puedeAvanzar, true, val.mensaje);
+    await ok('POST', `/maletas/${m.codigo}/evento`, salida(cdl), n.token);
   }
+  const quinta = e.maletas[4];
+  const vq = await ok('POST', '/maletas/validar', { payload: quinta.payload, ...cdl }, n.token);
+  assert.equal(vq.puedeAvanzar, false, 'con sus 4 maletas no recibe una quinta');
+  assert.equal((await api('POST', `/maletas/${quinta.codigo}/evento`, salida(cdl), n.token)).status, 409);
   viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
+  assert.deepEqual(viaje.maletas.map((m) => m.codigo).sort(), e.mias.map((m) => m.codigo).sort());
   assert.equal(viaje.puedeIniciar, true, viaje.motivo);
   await ok('POST', '/despliegue/iniciar', { lat: cdl.latitud, lon: cdl.longitud }, n.token);
 
@@ -266,6 +273,39 @@ test('8. día del despliegue: escaneo de SUS maletas, inicio del viaje y GPS en 
   const yo = vivo.notarios.find((x) => x.choferId === n.choferId);
   assert.ok(yo, 'el notario aparece en el mapa en vivo');
   assert.ok(yo.placa, 'con la placa de su vehículo');
+});
+
+test('8b. al bajar la maleta en el recinto queda asignada; lejos se rechaza y avisa al TED', async () => {
+  const n = e.notarios[0];
+  const [m1, m2] = e.mias;
+  const lejos = { latitud: n.recinto.latitud + 0.02, longitud: n.recinto.longitud };
+  const cerca = { latitud: n.recinto.latitud + 0.0005, longitud: n.recinto.longitud };
+  const llegada = (p) => {
+    const f = new FormData();
+    f.append('tipo', 'llegada_recinto');
+    f.append('latitud', String(p.latitud));
+    f.append('longitud', String(p.longitud));
+    return f;
+  };
+
+  const vl = await ok('POST', '/maletas/validar', { payload: m1.payload, ...lejos }, n.token);
+  assert.equal(vl.siguienteEvento, 'llegada_recinto');
+  assert.equal(vl.puedeAvanzar, false);
+  assert.match(vl.mensaje, /No está en su recinto/);
+  assert.equal((await api('POST', `/maletas/${m1.codigo}/evento`, llegada(lejos), n.token)).status, 403);
+  const alertas = await ok('GET', '/alertas?estado=abierta');
+  const alerta = alertas.filter((a) => a.tipo === 'maleta_fuera_del_recinto' && a.metadata?.codigo === m1.codigo);
+  assert.equal(alerta.length, 1, 'una sola alerta por maleta');
+  assert.equal((await ok('GET', `/maletas/${m1.codigo}`)).recinto_id, null, 'lejos no se asigna');
+
+  const vc = await ok('POST', '/maletas/validar', { payload: m1.payload, ...cerca }, n.token);
+  assert.equal(vc.puedeAvanzar, true, vc.mensaje);
+  await ok('POST', `/maletas/${m1.codigo}/evento`, llegada(cerca), n.token);
+  await ok('POST', `/maletas/${m2.codigo}/evento`, llegada(cerca), n.token);
+  const d = await ok('GET', `/maletas/${m1.codigo}`);
+  assert.equal(d.estado, 'en_recinto');
+  assert.equal(String(d.recinto_id), String(n.recinto.id), 'la maleta queda en el recinto del notario');
+  assert.equal((await ok('GET', `/recintos/${n.recinto.id}`)).maletas, 2, 'el recinto cuenta las que llegaron');
 });
 
 test('9. cronología del día en el panel y en la app', async () => {

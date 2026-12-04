@@ -103,7 +103,8 @@ export class RecintosService implements OnModuleInit {
                 r.verificado_por, r.verificado_en, r.motivo_depuracion,
                 rr.codigo AS reemplazo_codigo, rr.nombre AS reemplazo_nombre,
                 (SELECT count(*)::int FROM notarios n WHERE n.recinto_id = r.id AND n.estado <> 'baja') AS notarios,
-                (SELECT count(*)::int FROM maletas m WHERE m.recinto_id = r.id) AS maletas,
+                (SELECT count(*)::int FROM maletas m WHERE m.recinto_id = r.id
+                   AND m.estado IN ('en_recinto', 'en_retorno', 'en_cdl')) AS maletas,
                 (SELECT count(*)::int FROM recinto_verificaciones v WHERE v.recinto_id = r.id) AS verificaciones
          FROM recintos r
          LEFT JOIN recintos rr ON rr.id = r.recinto_reemplazo_id
@@ -163,7 +164,8 @@ export class RecintosService implements OnModuleInit {
         [id],
       ),
       this.db.pool.query(
-        `SELECT (SELECT count(*)::int FROM maletas WHERE recinto_id = $1) AS maletas,
+        `SELECT (SELECT count(*)::int FROM maletas WHERE recinto_id = $1
+                   AND estado IN ('en_recinto', 'en_retorno', 'en_cdl')) AS maletas,
                 (SELECT count(*)::int FROM mesas WHERE recinto_id = $1) AS mesas`,
         [id],
       ),

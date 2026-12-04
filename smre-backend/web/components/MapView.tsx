@@ -50,6 +50,9 @@ const TIPO_ALERTA: Record<string, string> = {
   gps_impreciso: 'GPS impreciso',
   maleta_no_asignada: 'Maleta no asignada',
   ruta_desviada: 'Desvío de ruta',
+  maleta_fuera_del_recinto: 'Maleta fuera del recinto',
+  separado_del_vehiculo: 'Separado del vehículo',
+  fuera_de_ruta: 'Fuera de ruta',
 };
 
 const PALETA = ['#2563eb', '#0ea5c6', '#c9a227', '#16a34a', '#dc2626', '#7c3aed', '#db2777', '#0891b2'];

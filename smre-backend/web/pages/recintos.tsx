@@ -231,7 +231,7 @@ function MaletasRecinto({
         ? 'Guardado'
         : recinto.num_mesas == null
           ? 'Sin dato del OEP'
-          : `${recinto.maletas} registradas en el sistema`;
+          : `${recinto.maletas} ya llegaron al recinto`;
 
   return (
     <div className="maletas-recinto">
@@ -768,7 +768,7 @@ export default function RecintosPage() {
                     <td>{r.notarios}</td>
                     <td>
                       <span className="tabular">{r.num_mesas ?? '—'}</span>
-                      {r.maletas > 0 && <div className="tabular" style={{ fontSize: 12, color: 'var(--text-3)' }}>{r.maletas} registradas</div>}
+                      {r.maletas > 0 && <div className="tabular" style={{ fontSize: 12, color: 'var(--text-3)' }}>{r.maletas} llegaron</div>}
                     </td>
                     <td>{r.verificaciones}</td>
                     <td><span className={`badge ${CLASE[r.estado_verificacion]}`}>{ESTADOS[r.estado_verificacion]}</span></td>

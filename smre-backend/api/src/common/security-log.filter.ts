@@ -41,6 +41,12 @@ export class SecurityLogFilter implements ExceptionFilter {
       );
     }
 
+    // Un error no previsto se responde genérico, pero su causa queda en el registro.
+    if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
+      const e = exception as any;
+      this.log.error(`500 ${req.method} ${req.originalUrl || req.url}: ${e?.message ?? e}`, e?.stack);
+    }
+
     if (res.headersSent) return;
 
     const respuesta =

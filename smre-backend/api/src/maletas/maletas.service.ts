@@ -9,6 +9,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { PoolClient } from 'pg';
 import * as QRCode from 'qrcode';
 import { DatabaseService } from '../database/database.service';
+import { GpsGateway } from '../gps/gps.gateway';
 import { StorageService } from '../storage/storage.service';
 import { CrearMaletaDto } from './dto/crear-maleta.dto';
 import { CrearRecintoDto } from './dto/crear-recinto.dto';
@@ -183,6 +184,7 @@ export class MaletasService {
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
+    private readonly gateway: GpsGateway,
   ) {}
 
   // ---------- Firma del QR ----------
@@ -849,26 +851,93 @@ export class MaletasService {
    * informa que corresponde registrarla en el CDL (no lanza 404).
    */
   /**
-   * Fase 6: desde la app, un notario solo opera SUS maletas (las de sus
-   * mesas). Devuelve el motivo si la maleta es de otro notario; null si puede.
+   * Notario dueño del teléfono, con cuántas maletas le tocan (sus mesas) y
+   * cuántas ya recibió en el CDL. null si quien escanea es del panel.
+   */
+  private async notarioDelUsuario(usuario?: any): Promise<{
+    id: string; nombre: string; recinto_id: number | null; ruta_id: string | null;
+    cupo: number; recibidas: number;
+  } | null> {
+    if (usuario?.tipo !== 'dispositivo' || !usuario?.sub) return null;
+    const r = await this.db.pool.query(
+      `SELECT n.id, n.nombres || ' ' || n.apellidos AS nombre, n.recinto_id, n.ruta_id,
+              (SELECT count(*)::int FROM mesas m WHERE m.notario_id = n.id) AS cupo,
+              (SELECT count(*)::int FROM maletas mt
+                WHERE mt.notario_id = n.id AND mt.estado <> 'registrada') AS recibidas
+       FROM notarios n WHERE n.chofer_id = $1 AND n.estado <> 'baja'`,
+      [usuario.sub],
+    );
+    const n = r.rows[0];
+    return n ? { ...n, recinto_id: n.recinto_id === null ? null : Number(n.recinto_id) } : null;
+  }
+
+  /**
+   * El OEP no informa qué maleta va a cada recinto: el notario recibe en el
+   * CDL tantas maletas como le tocan (cualquiera) y quedan a su cargo.
+   * Devuelve el motivo si ya completó su cupo.
+   */
+  private cupoCompleto(n: { cupo: number; recibidas: number } | null): string | null {
+    if (!n) return null;
+    if (n.cupo === 0) return 'Usted no tiene maletas asignadas. Consulte con el TED.';
+    if (n.recibidas >= n.cupo) {
+      return `Ya recibió sus ${n.cupo} ${n.cupo === 1 ? 'maleta' : 'maletas'}. Entregue esta maleta a otro notario.`;
+    }
+    return null;
+  }
+
+  /**
+   * Desde la app, un notario solo opera las maletas a su cargo. Devuelve el
+   * motivo si la maleta la recibió otro notario; null si puede.
    * Los usuarios del panel y los teléfonos sin notario no se restringen.
    */
   private async ajenaParaNotario(maletaId: string, usuario?: any): Promise<string | null> {
     if (usuario?.tipo !== 'dispositivo' || !usuario?.sub) return null;
     const r = await this.db.pool.query(
-      `SELECT yo.id AS yo, m.notario_id AS duenio, m.numero AS mesa, rc.nombre AS recinto,
+      `SELECT yo.id AS yo, COALESCE(mt.notario_id, m.notario_id) AS duenio, rc.nombre AS recinto,
               d.nombres || ' ' || d.apellidos AS duenio_nombre
        FROM notarios yo
+       LEFT JOIN maletas mt ON mt.id = $2
        LEFT JOIN mesas m ON m.maleta_id = $2
-       LEFT JOIN recintos rc ON rc.id = m.recinto_id
-       LEFT JOIN notarios d ON d.id = m.notario_id
+       LEFT JOIN recintos rc ON rc.id = COALESCE(mt.recinto_id, m.recinto_id)
+       LEFT JOIN notarios d ON d.id = COALESCE(mt.notario_id, m.notario_id)
        WHERE yo.chofer_id = $1 AND yo.estado <> 'baja'`,
       [usuario.sub, maletaId],
     );
     const f = r.rows[0];
     if (!f || !f.duenio || f.duenio === f.yo) return null;
-    return `Esta maleta no es suya: es la mesa ${f.mesa} de ${f.recinto}, asignada a ${f.duenio_nombre}. ` +
-      'Escanee solo las maletas de sus mesas.';
+    return `Esta maleta está a cargo de ${f.duenio_nombre}${f.recinto ? ` (${f.recinto})` : ''}. ` +
+      'Escanee solo las maletas que usted recibió.';
+  }
+
+  /**
+   * El notario intentó dejar una maleta lejos de su recinto: se rechaza y se
+   * avisa al centro de monitoreo (una alerta abierta por maleta).
+   */
+  private async alertarFueraDelRecinto(
+    usuario: any,
+    notario: { id: string; nombre: string; ruta_id: string | null },
+    codigo: string,
+    lugar: RecintoFila,
+    distancia: number,
+    lat?: number,
+    lon?: number,
+  ): Promise<void> {
+    const r = await this.db.pool.query(
+      `INSERT INTO alertas (tipo, severidad, chofer_id, ruta_id, mensaje, metadata)
+       SELECT 'maleta_fuera_del_recinto', 'alta', $1::uuid, $2::uuid, $3, $4::jsonb
+       WHERE NOT EXISTS (
+         SELECT 1 FROM alertas WHERE tipo = 'maleta_fuera_del_recinto' AND estado = 'abierta'
+           AND metadata->>'codigo' = $5)
+       RETURNING *`,
+      [
+        usuario.sub,
+        notario.ruta_id,
+        `${notario.nombre} escaneó la maleta ${codigo} a ${distancia} m de ${lugar.nombre}, su recinto. No se asignó.`,
+        JSON.stringify({ codigo, notarioId: notario.id, recinto: lugar.codigo, distanciaMetros: distancia, lat, lon }),
+        codigo,
+      ],
+    );
+    if (r.rows[0]) this.gateway.broadcastAlerta(r.rows[0]);
   }
 
   async validar(dto: ValidarQrDto, usuario?: any): Promise<any> {
@@ -916,12 +985,15 @@ export class MaletasService {
 
     const siguiente = this.siguienteEvento(maleta.estado);
     const lugarRequerido = siguiente ? TRANSICIONES[siguiente].lugar : null;
+    const notario = await this.notarioDelUsuario(usuario);
+    // La maleta va al recinto del notario que la lleva (el OEP no lo informa antes).
+    const recintoDestino: number | null = maleta.recinto_id ?? notario?.recinto_id ?? null;
 
     let lugar: RecintoFila | null = null;
     if (lugarRequerido === 'cdl' && maleta.cdl_id !== null) {
       lugar = await this.lugarPorId(maleta.cdl_id);
-    } else if (lugarRequerido === 'recinto' && maleta.recinto_id !== null) {
-      lugar = await this.lugarPorId(maleta.recinto_id);
+    } else if (lugarRequerido === 'recinto' && recintoDestino !== null) {
+      lugar = await this.lugarPorId(recintoDestino);
     } else if (lugarRequerido === 'cdl') {
       lugar = await this.resolverCdl(dto.cdlId, dto.latitud, dto.longitud);
     }
@@ -930,23 +1002,32 @@ export class MaletasService {
     const puedeAvanzar =
       geo.dentroDelRadio &&
       siguiente !== null &&
-      (lugarRequerido !== 'recinto' || maleta.recinto_id !== null);
+      (lugarRequerido !== 'recinto' || recintoDestino !== null);
 
     let mensaje: string;
     if (!siguiente) {
       mensaje = 'La cadena de estados está completa (maleta en CDL).';
-    } else if (lugarRequerido === 'recinto' && maleta.recinto_id === null) {
-      mensaje =
-        'La maleta no tiene recinto destino. Asígnelo al marcar «en camino» desde el CDL.';
+    } else if (lugarRequerido === 'recinto' && recintoDestino === null) {
+      mensaje = notario
+        ? 'Usted no tiene recinto asignado. Consulte con el TED.'
+        : 'La maleta no tiene recinto destino. Asígnelo al marcar «en camino» desde el CDL.';
     } else if (geo.sinUbicacion) {
       mensaje = 'Active el GPS para validar la geocerca de 300 m.';
+    } else if (!geo.dentroDelRadio && siguiente === 'llegada_recinto' && notario) {
+      mensaje = `No está en su recinto: está a ${geo.distanciaMetros} m de ${lugar?.nombre}. ` +
+        'La maleta no se asignó y se avisó al TED.';
+      await this.alertarFueraDelRecinto(usuario, notario, codigo, lugar!, geo.distanciaMetros!, dto.latitud, dto.longitud);
     } else if (!geo.dentroDelRadio) {
       mensaje = `Está a ${geo.distanciaMetros} m de ${lugar?.nombre}. Debe estar a ${RADIO_GEOCERCA_M} m o menos.`;
+    } else if (siguiente === 'llegada_recinto' && notario && !maleta.recinto_id) {
+      mensaje = `Está en ${lugar?.nombre} (${geo.distanciaMetros} m). Al confirmar, la maleta queda asignada a este recinto.`;
     } else {
       mensaje = `Dentro de la geocerca (${geo.distanciaMetros} m). Corresponde: ${TRANSICIONES[siguiente].etiqueta}.`;
     }
 
-    const ajena = await this.ajenaParaNotario(maleta.id, usuario);
+    const ajena =
+      (await this.ajenaParaNotario(maleta.id, usuario)) ??
+      (siguiente === 'salida_cdl' ? this.cupoCompleto(notario) : null);
     return {
       valido: true,
       existe: true,
@@ -975,6 +1056,11 @@ export class MaletasService {
     const actual = await this.detalle(codigo);
     const ajena = await this.ajenaParaNotario(actual.id, usuario);
     if (ajena) throw new ForbiddenException(ajena);
+    const notario = await this.notarioDelUsuario(usuario);
+    if (dto.tipo === 'salida_cdl') {
+      const lleno = this.cupoCompleto(notario);
+      if (lleno) throw new ConflictException(lleno);
+    }
 
     if (dto.tipo === 'registro') {
       throw new BadRequestException(
@@ -1059,21 +1145,49 @@ export class MaletasService {
                 dto.longitud,
               );
       } else {
-        const recintoId = nuevoRecintoId ?? actual.recinto_id;
+        const recintoId = nuevoRecintoId ?? actual.recinto_id ?? notario?.recinto_id ?? null;
         if (recintoId === null) {
           throw new BadRequestException(
-            'La maleta no tiene recinto destino. Seleccione uno antes de continuar.',
+            notario
+              ? 'Usted no tiene recinto asignado. Consulte con el TED.'
+              : 'La maleta no tiene recinto destino. Seleccione uno antes de continuar.',
           );
         }
         lugar = await this.lugarPorId(recintoId);
       }
-      geocerca = this.exigirGeocerca(lugar, dto.latitud, dto.longitud);
+      try {
+        geocerca = this.exigirGeocerca(lugar, dto.latitud, dto.longitud);
+      } catch (e) {
+        if (dto.tipo === 'llegada_recinto' && notario && dto.latitud !== undefined && dto.longitud !== undefined &&
+            lugar.latitud !== null && lugar.longitud !== null) {
+          const d = Math.round(distanciaMetros(Number(dto.latitud), Number(dto.longitud), lugar.latitud, lugar.longitud));
+          await this.alertarFueraDelRecinto(usuario, notario, codigo, lugar, d, dto.latitud, dto.longitud);
+          throw new ForbiddenException(
+            `No está en su recinto: está a ${d} m de ${lugar.nombre}. La maleta no se asignó y se avisó al TED.`,
+          );
+        }
+        throw e;
+      }
     }
 
     const sets: string[] = ['estado = $2', 'actualizada_en = now()'];
     const params: any[] = [actual.id, nuevoEstado];
     if (nuevoRecintoId !== null) {
       params.push(nuevoRecintoId);
+      sets.push(`recinto_id = $${params.length}`);
+    }
+    // Al recibirla en el CDL, la maleta queda a cargo del notario (y de su vehículo).
+    if (dto.tipo === 'salida_cdl' && notario) {
+      params.push(notario.id);
+      sets.push(`notario_id = $${params.length}`);
+      if (notario.ruta_id) {
+        params.push(notario.ruta_id);
+        sets.push(`ruta_id = $${params.length}`);
+      }
+    }
+    // Al bajarla en el recinto, la maleta queda asignada a ese recinto.
+    if (dto.tipo === 'llegada_recinto' && actual.recinto_id === null && lugar) {
+      params.push(lugar.id);
       sets.push(`recinto_id = $${params.length}`);
     }
     if (dto.transporte?.trim()) {

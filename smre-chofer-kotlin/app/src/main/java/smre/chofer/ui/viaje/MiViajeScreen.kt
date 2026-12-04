@@ -79,7 +79,8 @@ private fun lista(estado: String?) = estado != null && estado != "registrada"
 
 /**
  * Día del despliegue: el notario ve su vehículo, su ruta y sus maletas;
- * escanea en el CDL SOLO las maletas de sus mesas y, cuando las tiene todas,
+ * escanea en el CDL la cantidad de maletas que le toca (cualquiera de las que
+ * le entregan) y, cuando las tiene todas,
  * inicia el recorrido (se enciende el GPS).
  */
 @Composable
@@ -276,8 +277,8 @@ private fun FilaMaleta(m: MaletaViaje) {
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("Mesa ${m.mesa}", style = MaterialTheme.typography.bodyMedium, color = Ink, fontWeight = FontWeight.Bold)
-            Text(m.codigo ?: "—", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text("Maleta ${m.mesa}", style = MaterialTheme.typography.bodyMedium, color = Ink, fontWeight = FontWeight.Bold)
+            Text(m.codigo ?: "Por escanear", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Text(etiqueta(m.estado), style = MaterialTheme.typography.labelMedium, color = if (lista(m.estado)) Color(0xFF15803D) else Muted)
     }

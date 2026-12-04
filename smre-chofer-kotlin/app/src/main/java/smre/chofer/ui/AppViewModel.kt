@@ -527,8 +527,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Escaneo en el CDL: el notario recibe SUS maletas (registrada → en
-     * custodia). El servidor rechaza una maleta de otro notario.
+     * Escaneo en el CDL: el notario recibe la cantidad de maletas que le toca
+     * (registrada → en custodia) y quedan a su cargo. El servidor rechaza una
+     * maleta que ya recibió otro notario o una de más.
      */
     fun escanearMiMaleta(payload: String) {
         val limpio = payload.trim()
