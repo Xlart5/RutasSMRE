@@ -4810,3 +4810,70 @@ main.app-main:has(.pred-wrap) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Contador de maletas del recinto */
+.maletas-recinto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.maletas-recinto > div:first-child {
+  flex: 1 1 220px;
+}
+.contador {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.contador-btn {
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.contador-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.contador-btn:disabled {
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.contador-btn:focus-visible,
+.contador-valor:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: -2px;
+}
+.contador-valor {
+  width: 64px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-inline: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+span.contador-valor {
+  border-inline: 0;
+  padding: 0 12px;
+}
+.contador-nota {
+  font-size: 13px;
+  color: var(--text-3);
+  min-width: 150px;
+}

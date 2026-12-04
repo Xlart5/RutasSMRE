@@ -16,6 +16,7 @@ type FilaRecinto = {
   nombre: string;
   municipio: string | null;
   circunscripcion: number | null;
+  num_mesas: number | null;
   estado_verificacion: Estado;
   verificado_por: string | null;
   verificado_en: string | null;
@@ -87,6 +88,7 @@ const EVENTO: Record<string, string> = {
   depurado: 'Depurado',
   reasignacion_salida: 'Mesas reasignadas a otro recinto',
   reasignacion_entrada: 'Recibió mesas de un recinto depurado',
+  maletas: 'Cantidad de maletas cambiada',
 };
 const CIRCUNSCRIPCIONES = [20, 21, 22, 23, 24, 25, 26, 27, 28];
 const POR_PAGINA = 50;
@@ -141,6 +143,145 @@ function FotoVerificacion({ verificacion, indice }: { verificacion: string; indi
         style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
       />
     </a>
+  );
+}
+
+/**
+ * Cantidad de maletas (una por mesa de sufragio) que recibe el recinto. Los
+ * cambios se guardan solos, un momento después del último clic, para que
+ * varios +1 seguidos lleguen como un solo cambio.
+ */
+function MaletasRecinto({
+  recinto,
+  editable,
+  onGuardado,
+}: {
+  recinto: Detalle;
+  editable: boolean;
+  onGuardado: (n: number) => void;
+}) {
+  const guardado = recinto.num_mesas ?? 0;
+  const [valor, setValor] = useState<number>(guardado);
+  const [texto, setTexto] = useState(String(guardado));
+  const [estado, setEstado] = useState<'listo' | 'pendiente' | 'guardando' | 'guardado'>('listo');
+  const [error, setError] = useState<string | null>(null);
+  const temporizador = useRef<number>();
+
+  useEffect(() => {
+    window.clearTimeout(temporizador.current);
+    setEstado('listo');
+    setError(null);
+  }, [recinto.id]);
+
+  useEffect(() => {
+    setValor(guardado);
+    setTexto(String(guardado));
+  }, [recinto.id, guardado]);
+
+  useEffect(() => () => window.clearTimeout(temporizador.current), []);
+
+  const guardar = async (n: number) => {
+    setEstado('guardando');
+    try {
+      const r = await apiFetch(`/recintos/${recinto.id}/mesas`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ numMesas: n }),
+      });
+      if (!r.ok) throw new Error(await mensajeError(r, 'No se pudo guardar la cantidad de maletas'));
+      setEstado('guardado');
+      onGuardado(n);
+    } catch (e: any) {
+      setValor(guardado);
+      setTexto(String(guardado));
+      setEstado('listo');
+      setError(e?.message ?? 'No se pudo guardar la cantidad de maletas');
+    }
+  };
+
+  const cambiar = (n: number) => {
+    const v = Math.min(200, Math.max(0, Math.round(n)));
+    setValor(v);
+    setTexto(String(v));
+    setError(null);
+    window.clearTimeout(temporizador.current);
+    if (v === guardado) {
+      setEstado('listo');
+      return;
+    }
+    setEstado('pendiente');
+    temporizador.current = window.setTimeout(() => void guardar(v), 700);
+  };
+
+  const confirmarTexto = () => {
+    const n = Number(texto);
+    if (texto.trim() === '' || !Number.isFinite(n)) {
+      setTexto(String(valor));
+      return;
+    }
+    cambiar(n);
+  };
+
+  const depurado = recinto.estado_verificacion === 'depurado';
+  const puede = editable && !depurado;
+  const nota =
+    estado === 'pendiente' || estado === 'guardando'
+      ? 'Guardando…'
+      : estado === 'guardado'
+        ? 'Guardado'
+        : recinto.num_mesas == null
+          ? 'Sin dato del OEP'
+          : `${recinto.maletas} registradas en el sistema`;
+
+  return (
+    <div className="maletas-recinto">
+      <div>
+        <strong id="maletas-titulo">Maletas que recibe</strong>
+        <p className="page-sub" style={{ margin: '2px 0 0' }}>
+          Una por mesa de sufragio.{' '}
+          {depurado ? 'Un recinto depurado no recibe maletas.' : !editable ? 'Solo el administrador puede cambiarla.' : ''}
+        </p>
+      </div>
+      <div className="contador" role="group" aria-labelledby="maletas-titulo">
+        {puede && (
+          <button
+            type="button"
+            className="contador-btn"
+            onClick={() => cambiar(valor - 1)}
+            disabled={valor <= 0}
+            aria-label="Quitar una maleta"
+          >
+            −
+          </button>
+        )}
+        {puede ? (
+          <input
+            className="contador-valor tabular"
+            inputMode="numeric"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            onBlur={confirmarTexto}
+            onKeyDown={(e) => e.key === 'Enter' && confirmarTexto()}
+            aria-label="Cantidad de maletas"
+          />
+        ) : (
+          <span className="contador-valor tabular">{recinto.num_mesas ?? '—'}</span>
+        )}
+        {puede && (
+          <button
+            type="button"
+            className="contador-btn"
+            onClick={() => cambiar(valor + 1)}
+            disabled={valor >= 200}
+            aria-label="Agregar una maleta"
+          >
+            +
+          </button>
+        )}
+      </div>
+      <span className="contador-nota" aria-live="polite">{nota}</span>
+      {error && <div className="alert alert-danger" style={{ flexBasis: '100%' }}>{error}</div>}
+    </div>
   );
 }
 
@@ -358,7 +499,7 @@ export default function RecintosPage() {
               <div className="card-sub">
                 {detalle.codigo} · {[detalle.municipio, detalle.provincia].filter(Boolean).join(', ')}
                 {detalle.circunscripcion ? ` · Circ. ${detalle.circunscripcion}` : ''} ·{' '}
-                {detalle.maletas} maletas · {detalle.mesas} mesas · {detalle.notarios.length} notarios
+                {detalle.num_mesas ?? '—'} maletas · {detalle.notarios.length} notarios
               </div>
             </div>
             <button className="btn btn-outline btn-sm" onClick={() => setDetalle(null)}>
@@ -376,6 +517,15 @@ export default function RecintosPage() {
                 </span>
               </div>
             )}
+
+            <MaletasRecinto
+              recinto={detalle}
+              editable={esAdmin}
+              onGuardado={(n) => {
+                setItems((xs) => xs.map((x) => (x.id === detalle.id ? { ...x, num_mesas: n } : x)));
+                void abrir(detalle.id, false);
+              }}
+            />
 
             {esAdmin && (
               <div className="stack" style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 12 }}>
@@ -542,7 +692,9 @@ export default function RecintosPage() {
                               ? `${e.detalle.maletas} maletas, ${e.detalle.mesas} mesas, ${e.detalle.notarios} notarios → ${e.detalle.destino.nombre}`
                               : e.detalle?.origen
                                 ? `${e.detalle.maletas} maletas, ${e.detalle.mesas} mesas, ${e.detalle.notarios} notarios ← ${e.detalle.origen.nombre}`
-                                : e.tipo === 'verificacion'
+                                : e.tipo === 'maletas'
+                                  ? `${e.detalle?.anterior ?? '—'} → ${e.detalle?.nuevo} maletas`
+                                  : e.tipo === 'verificacion'
                                   ? `${e.detalle?.cumple ? 'Cumple' : 'No cumple'} · ${e.detalle?.fotos ?? 0} fotos`
                                   : e.detalle?.observaciones ?? '')}
                         </td>
@@ -614,7 +766,10 @@ export default function RecintosPage() {
                     <td><strong>{r.nombre}</strong></td>
                     <td>{r.municipio ?? '—'}</td>
                     <td>{r.notarios}</td>
-                    <td>{r.maletas}</td>
+                    <td>
+                      <span className="tabular">{r.num_mesas ?? '—'}</span>
+                      {r.maletas > 0 && <div className="tabular" style={{ fontSize: 12, color: 'var(--text-3)' }}>{r.maletas} registradas</div>}
+                    </td>
                     <td>{r.verificaciones}</td>
                     <td><span className={`badge ${CLASE[r.estado_verificacion]}`}>{ESTADOS[r.estado_verificacion]}</span></td>
                     <td>{r.verificado_por ? `${r.verificado_por} · ${fecha(r.verificado_en)}` : '—'}</td>

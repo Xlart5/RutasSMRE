@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -15,6 +16,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { Roles } from '../auth/roles.decorator';
 import {
+  CambiarMesasRecintoDto,
   DepurarRecintoDto,
   HabilitarRecintoDto,
   ReasignarRecintoDto,
@@ -131,5 +133,12 @@ export class RecintosController {
   @Post(':id/reasignar')
   reasignar(@Param('id', ParseIntPipe) id: number, @Body() dto: ReasignarRecintoDto, @Req() req: any) {
     return this.recintos.reasignar(id, dto, actor(req));
+  }
+
+  /** Cantidad de maletas (mesas) que recibe el recinto. */
+  @Roles('admin')
+  @Patch(':id/mesas')
+  cambiarMesas(@Param('id', ParseIntPipe) id: number, @Body() dto: CambiarMesasRecintoDto, @Req() req: any) {
+    return this.recintos.cambiarMesas(id, dto.numMesas, actor(req));
   }
 }

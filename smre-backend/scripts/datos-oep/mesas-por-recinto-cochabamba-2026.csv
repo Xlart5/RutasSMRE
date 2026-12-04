@@ -1,0 +1,825 @@
+codigo,nombre,mesas,nombre_en_pdf,pagina_pdf
+REC-3248-1242,Escuela La Mision,2,Escuela La Mision,22
+REC-4407-26141,Sede Comunal Pachinu,1,Sede Comunal Pachinu,22
+REC-4456-26437,U. E. 23 de Marzo,1,U. E. 23 de Marzo,22
+REC-3475-1,U. E. Santa Rosa de La Boca,1,U. E. Santa Rosa de La Boca,22
+REC-4110-25519,U.E. 10 de Mayo,1,U.E. 10 de Mayo,22
+REC-4423-26181,U.E. Ibarecito,2,U.E. Ibarecito,22
+REC-4122-25539,U.E. Limo,1,U.E. Limo,22
+REC-4197-25644,U.E. Puerto Cochabamba,1,U.E. Puerto Cochabamba,22
+REC-4029-25357,U.E. San Benito,1,U.E. San Benito,22
+REC-3482-1,Unidad Educativa Biarecuaté,1,Unidad Educativa Biarecuaté,22
+REC-3478-1,Unidad Educativa El Carmen,1,Unidad Educativa El Carmen,22
+REC-3480-1,Unidad Educativa Puerto las Flores,1,Unidad Educativa Puerto las Flores,22
+REC-3479-1,Unidad Educativa Santa Anita,1,Unidad Educativa Santa Anita,22
+REC-3481-1,Unidad Educativa Santa Isabel,1,Unidad Educativa Santa Isabel,22
+REC-3855-1,Unidad Educativa Tres Islas,1,Unidad Educativa Tres Islas,22
+REC-3477-1,Unidad Educativa Trinidadcito,1,Unidad Educativa Trinidadcito,22
+REC-821-26443,Centro de Educación Alternativa Don Bosco C,2,Centro de Educación Alternativa Don Bosco C,3
+REC-821-116,Centro Inmaculada Concepcion,8,Centro Inmaculada Concepcion,3
+REC-821-133,Centro Particular Geronimo De Osorio,23,Centro Particular Geronimo De Osorio,3
+REC-821-125,Colegio Branco Petricevic,27,Colegio Branco Petricevic,3
+REC-821-136,Colegio Cristo Rey,14,Colegio Cristo Rey,3
+REC-821-26440,Colegio Despertad Montessori (Secundario),1,Colegio Despertad Montessori (Secundario),3
+REC-821-111,Colegio Federico Froebel,17,Colegio Federico Froebel,3
+REC-821-115,Colegio Jaime Escalante,7,Colegio Jaime Escalante,3
+REC-821-203,Colegio Luis Quintin Vila,18,Colegio Luis Quintin Vila,3
+REC-821-109,Colegio Marista,24,Colegio Marista,3
+REC-821-103,Colegio Marista Nuestra Señora Del Pilar,18,Colegio Marista Nuestra Señora Del Pilar,3
+REC-821-120,Colegio Maryknoll,24,Colegio Maryknoll,3
+REC-821-106,Colegio Nacional Mixto Cochabamba,23,Colegio Nacional Mixto Cochabamba,3
+REC-821-137,Colegio Paulo VI,11,Colegio Paulo VI,3
+REC-821-123,Colegio Richard Von Weizacker,15,Colegio Richard Von Weizacker,3
+REC-821-216,Colegio Tecnico Humanistico Abaroa,12,Colegio Tecnico Humanistico Abaroa,3
+REC-821-122,Colegio Venezuela,9,Colegio Venezuela,3
+REC-821-129,Esc. Fiscal Juan XXIII A Juancito Pinto,10,Esc. Fiscal Juan XXIII A Juancito Pinto,3
+REC-821-132,Escuela Antofagasta,17,Escuela Antofagasta,3
+REC-821-225,Escuela Central Taquiña A,18,Escuela Central Taquiña A,3
+REC-821-102,Escuela Central Taquiña C,34,Escuela Central Taquiña C,3
+REC-821-219,Escuela Fiscal Juan XXIII A,16,Escuela Fiscal Juan XXIII A,3
+REC-821-131,Escuela Gutierrez Mariscal,20,Escuela Gutierrez Mariscal,3
+REC-821-101,Escuela IV Centenario,16,Escuela IV Centenario,3
+REC-821-135,Escuela Jose Gabriel De Gumucio,7,Escuela Jose Gabriel De Gumucio,3
+REC-821-119,Escuela Jose Maria Santivañez,19,Escuela Jose Maria Santivañez,3
+REC-821-117,Escuela Maryknoll,8,Escuela Maryknoll,3
+REC-821-108,Escuela Mixta Fiscal Temporal A,13,Escuela Mixta Fiscal Temporal A,3
+REC-821-114,Instituto Americano,32,Instituto Americano,3
+REC-821-26442,kinder Antofagasta,7,kinder Antofagasta,3
+REC-821-26445,kinder Branko Petricevic B,4,kinder Branko Petricevic B,3
+REC-821-162,Liceo Adela Zamudio,16,Liceo Adela Zamudio,3
+REC-821-204,Liceo Elena Arze De Arze,19,Liceo Elena Arze De Arze,3
+REC-821-121,Liceo Guindalina Loayza,7,Liceo Guindalina Loayza,3
+REC-821-32412,Sede Social Barrio Colquiri,7,Sede Social Barrio Colquiri,3
+REC-821-25873,Sede Social Sindicato Agrario Taquiña,3,Sede Social Sindicato Agrario Taquiña,3
+REC-821-128,Seminario San Jose,15,Seminario San Jose,4
+REC-821-26439,U. E. Adventista Cochabamba,7,U. E. Adventista Cochabamba,4
+REC-821-25868,U. E. España,7,U. E. España,4
+REC-821-26451,U. E. Guillermo Urquidi,1,U. E. Guillermo Urquidi,4
+REC-821-25867,U. E. Isaac Attie,6,U. E. Isaac Attie,4
+REC-821-25923,U. E. John Dewey,6,U. E. John Dewey,4
+REC-821-25872,U. E. Jorge Vásquez,10,U. E. Jorge Vásquez,4
+REC-821-26441,U. E. Lía Rivera de Guzmán,2,U. E. Lía Rivera de Guzmán,4
+REC-821-25883,U. E. Nilo Soruco Arancibia,3,U. E. Nilo Soruco Arancibia,4
+REC-821-25882,U. E. Nuestra Señora de la Merced A,9,U. E. Nuestra Señora de la Merced A,4
+REC-821-25871,U. E. Oscar Alfaro,4,U. E. Oscar Alfaro,4
+REC-821-104,U. E. Raymundo Herman,19,U. E. Raymundo Herman,4
+REC-821-26325,U. E. Rey de Reyes,15,U. E. Rey de Reyes,4
+REC-821-25869,U. E. San Agustín,24,U. E. San Agustín,4
+REC-821-25870,U. E. San José,8,U. E. San José,4
+REC-821-25885,U. E. Santa Mónica,13,U. E. Santa Mónica,4
+REC-821-26318,U. E. Saúl Mendoza,2,U. E. Saúl Mendoza,4
+REC-821-243,U.E. ADRA Juan XXIII,4,U.E. ADRA Juan XXIII,4
+REC-821-32358,U.E. Alejo Calatayud,2,U.E. Alejo Calatayud,4
+REC-821-25922,U.E. Genoveva Ríos,10,U.E. Genoveva Ríos,4
+REC-4198-25645,U.E. José Carlos Carrillo,9,U.E. José Carlos Carrillo,4
+REC-821-26444,U.E. Mariscal Otto Felipe Braum,6,U.E. Mariscal Otto Felipe Braum,4
+REC-821-32413,U.E. Pedro Poveda,19,U.E. Pedro Poveda,4
+REC-821-231,Unidad Educativa 14 de Septiembre,8,Unidad Educativa 14 de Septiembre,4
+REC-821-107,Unidad Educativa Club De Leones,15,Unidad Educativa Club De Leones,4
+REC-821-134,Unidad Educativa Esteban Arze,10,Unidad Educativa Esteban Arze,4
+REC-821-232,Unidad Educativa Facundo Quiroga,7,Unidad Educativa Facundo Quiroga,4
+REC-821-217,Unidad Educativa Felix Capriles,7,Unidad Educativa Felix Capriles,4
+REC-821-215,Unidad Educativa Garibaldi,15,Unidad Educativa Garibaldi,4
+REC-821-220,Unidad Educativa Jose Ignacio Sanjines,10,Unidad Educativa Jose Ignacio Sanjines,4
+REC-821-130,Unidad Educativa Maria Emilia Riquelme (Ex Maria Cristina),11,Unidad Educativa Maria Emilia Riquelme (Ex Maria Cristina),4
+REC-821-218,Unidad Educativa Nataniel Aguirre,2,Unidad Educativa Nataniel Aguirre,4
+REC-821-226,Unidad Educativa Rosendo Peña,8,Unidad Educativa Rosendo Peña,4
+REC-821-164,Unidad Educativa Santa Maria Micaela,23,Unidad Educativa Santa Maria Micaela,4
+REC-821-206,Unidad Educativa Santiago,12,Unidad Educativa Santiago,4
+REC-821-209,Universidad Ucatec (Ex Ceivo),13,Universidad Ucatec (Ex Ceivo),4
+REC-821-197,(Cárcel) Penitenciaria San Antonio,2,(Cárcel) Penitenciaria San Antonio,5
+REC-821-160,(Cárcel) Penitenciaria San Sebastian Mujeres,2,(Cárcel) Penitenciaria San Sebastian Mujeres,5
+REC-821-196,(Cárcel) Penitenciaria San Sebastian Varones,3,(Cárcel) Penitenciaria San Sebastian  Varones,5
+REC-821-178,Centro Educativo P. Maria Auxiliadora,17,Centro Educativo P.  Maria Auxiliadora,5
+REC-821-184,Centro Integrado El Salvador S Vera Cruz,8,Centro Integrado El Salvador S Vera Cruz,5
+REC-821-159,Centro Kanata,5,Centro Kanata,5
+REC-821-142,Colegio Abaroa,9,Colegio Abaroa,5
+REC-821-144,Colegio Aleman Santa Maria,11,Colegio Aleman Santa Maria,5
+REC-821-156,Colegio Amor de Dios,19,Colegio Amor de Dios,5
+REC-821-153,Colegio Bolivar,8,Colegio Bolivar,5
+REC-821-141,Colegio Boliviano Argentino,4,Colegio Boliviano Argentino,5
+REC-821-213,Colegio Buenas Nuevas C,15,Colegio Buenas Nuevas C,5
+REC-821-145,Colegio Don Bosco,20,Colegio Don Bosco,5
+REC-821-26446,Colegio Evangelico Emanuel,2,Colegio Evangelico Emanuel,5
+REC-821-105,Colegio Hispano Boliviano,11,Colegio Hispano Boliviano,5
+REC-821-192,Colegio Irlandes,3,Colegio Irlandes,5
+REC-821-170,Colegio Ismael Montes O Luis Espinal,17,Colegio Ismael Montes O Luis Espinal,5
+REC-821-140,Colegio La Salle,10,Colegio La Salle,5
+REC-821-161,Colegio La Salle Fiscal,21,Colegio La Salle Fiscal,5
+REC-821-146,Colegio Loyola,9,Colegio Loyola,5
+REC-821-171,Colegio Martin Cardenas,18,Colegio Martin Cardenas,5
+REC-821-157,Colegio Pio XII,9,Colegio Pio XII,5
+REC-821-200,Colegio San Francisco (Villa Pagador),19,Colegio San Francisco (Villa Pagador),5
+REC-821-179,Colegio San Francisco de Asis,31,Colegio San Francisco de Asis,5
+REC-821-151,Colegio San Rafael,12,Colegio San Rafael,5
+REC-821-173,Colegio Santa Luisa Marillac,24,Colegio Santa Luisa Marillac,5
+REC-821-210,Colegio Santo Domingo Savio,18,Colegio Santo Domingo Savio,5
+REC-821-174,Colegio Sebastian Pagador,23,Colegio Sebastian Pagador,5
+REC-821-168,Colegio Sergio Almaraz Paz,19,Colegio Sergio Almaraz Paz,5
+REC-821-223,Colegio Venjamnin,15,Colegio Venjamnin,5
+REC-821-167,Colegio Yugoslavia ( Ex Mariscal Santa Cruz),10,Colegio Yugoslavia ( Ex Mariscal Santa Cruz),5
+REC-821-165,Esc. Republica Del Peru O I. Vasquez,20,Esc. Republica Del Peru O I. Vasquez,5
+REC-821-158,Escuela Bolivar,6,Escuela Bolivar,5
+REC-821-175,Escuela Buenas Nuevas A,22,Escuela Buenas Nuevas A,5
+REC-821-176,Escuela Camara Junior,7,Escuela Camara Junior,5
+REC-821-182,Escuela Gerardo Vargas,17,Escuela Gerardo Vargas,5
+REC-821-149,Escuela Gualberto Villarroel,9,Escuela Gualberto Villarroel,5
+REC-821-194,Escuela Ricardo Prudencio,12,Escuela Ricardo Prudencio,5
+REC-821-152,Escuela Walter Vallejo,7,Escuela Walter Vallejo,5
+REC-821-147,Escuela Wilge Rodriguez,5,Escuela Wilge Rodriguez,5
+REC-821-113,Instituto Eduardo Laredo,10,Instituto Eduardo Laredo,5
+REC-821-26449,Kinder San Joaquín,2,Kinder San Joaquín,5
+REC-821-150,Liceo Mercedes Candia De Ovando,17,Liceo  Mercedes Candia De Ovando,6
+REC-821-25898,Sede Social de OTB Cerro San Miguel Alto,1,Sede Social de OTB Cerro San Miguel  Alto,6
+REC-821-25887,U. E. 8 de Mayo,5,U. E. 8 de Mayo,6
+REC-821-25884,U. E. Alcides Arguedas A.,5,U. E. Alcides Arguedas A.,6
+REC-821-25921,U. E. Ave María,6,U. E. Ave María,6
+REC-821-26447,U. E. Ayni Pacha,3,U. E. Ayni Pacha,6
+REC-821-25892,U. E. Bolivia Japón Tarde,4,U. E. Bolivia Japón Tarde,6
+REC-821-25900,U. E. Canaán,3,U. E. Canaán,6
+REC-821-25891,U. E. Cochabamba,1,U. E. Cochabamba,6
+REC-821-25899,U. E. El Molino,7,U. E. El Molino,6
+REC-821-25888,U. E. Francisco Javier Baldivieso Luna,8,U. E. Francisco Javier Baldivieso Luna,6
+REC-821-26323,U. E. Juan Lechin Oquendo,11,U. E. Juan Lechin Oquendo,6
+REC-821-26322,U. E. Libertad,12,U. E. Libertad,6
+REC-821-25875,U. E. Peniel,5,U. E. Peniel,6
+REC-821-25897,U. E. Pentecostal de Bolivia,8,U. E. Pentecostal de Bolivia,6
+REC-821-25890,U. E. San Andrés,2,U. E. San Andrés,6
+REC-821-25876,U. E. San Miguel Arcángel,2,U. E. San Miguel Arcángel,6
+REC-821-25889,U. E. San Vicente de Paul,8,U. E. San Vicente de Paul,6
+REC-821-25877,U. E. Túpac Katari,4,U. E. Túpac Katari,6
+REC-821-25878,U. E. Vikinga Boliviana,2,U. E. Vikinga Boliviana,6
+REC-821-25313,U.E. Madre De La Divina Providencia,6,U.E. Madre De La Divina Providencia,6
+REC-821-32072,U.E. Mariano Ricardo Terrazas,2,U.E. Mariano Ricardo Terrazas,6
+REC-821-26145,U.E. Marina Nuñez del Prado,3,U.E. Marina Nuñez del Prado,6
+REC-821-241,Unidad Educativa 26 de Octubre,23,Unidad Educativa 26 de Octubre,6
+REC-821-234,Unidad Educativa 9 de Marzo,12,Unidad Educativa 9 de Marzo,6
+REC-821-214,Unidad Educativa Alto Cochabamba,3,Unidad Educativa Alto Cochabamba,6
+REC-821-239,Unidad Educativa America Del Sur Mejillones A,5,Unidad Educativa America Del Sur   Mejillones A,6
+REC-821-169,Unidad Educativa Andres Bello,18,Unidad Educativa Andres Bello,6
+REC-821-207,Unidad Educativa Barbara Lamas,20,Unidad Educativa Barbara Lamas,6
+REC-821-143,Unidad Educativa Daniel Salamanca (Ex Colegio Nal. Mixto 6 De Agosto),5,Unidad Educativa Daniel Salamanca (Ex Colegio Nal. Mixto 6 De Agosto),6
+REC-821-148,Unidad Educativa Domingo Savio (Ex Lorenzo Filho),9,Unidad Educativa Domingo Savio (Ex Lorenzo Filho),6
+REC-821-183,Unidad Educativa El Salvador San Javier,19,Unidad Educativa El Salvador San Javier,6
+REC-821-166,Unidad Educativa Estados Unidos,7,Unidad Educativa Estados Unidos,6
+REC-821-235,Unidad Educativa Juan Jose Torrez,13,Unidad Educativa Juan Jose Torrez,6
+REC-821-222,Unidad Educativa Maria Josefa Mujia,17,Unidad Educativa Maria Josefa Mujia,6
+REC-821-205,Unidad Educativa Nueva Vera Cruz,17,Unidad Educativa Nueva Vera Cruz,6
+REC-821-180,Unidad Educativa Obispo Anaya,13,Unidad Educativa Obispo Anaya,6
+REC-821-247,Unidad Educativa Prof. Oscar Rojas Caballero,5,Unidad Educativa Prof. Oscar Rojas Caballero,6
+REC-821-185,Unidad Educativa Rene Barrientos Ortuño,19,Unidad Educativa Rene Barrientos Ortuño,6
+REC-821-221,Unidad Educativa Rene Crespo,4,Unidad Educativa Rene Crespo,6
+REC-821-155,Unidad Educativa San Miguel,10,Unidad Educativa San Miguel,6
+REC-821-236,Unidad Educativa San Miguel Alta Tension,8,Unidad Educativa San Miguel Alta Tension,6
+REC-821-240,Unidad Educativa Santa Cruz Eduardo Ocampo Moscoso,2,Unidad Educativa Santa Cruz   Eduardo Ocampo Moscoso,6
+REC-821-238,Unidad Educativa Siglo XX Gabriela Mistral,10,Unidad Educativa Siglo XX   Gabriela Mistral,6
+REC-821-237,Unidad Educativa Verdad y Vida,28,Unidad Educativa Verdad y Vida,6
+REC-821-181,Unidad Educativa Vision Mundial,15,Unidad Educativa Vision Mundial,6
+REC-821-26448,Universidad Latinoamericana,2,Universidad Latinoamericana,6
+REC-821-211,Centro Educativo San Francisco De Asis,8,Centro Educativo San Francisco De Asis,7
+REC-821-188,Colegio Laura Vicuña,7,Colegio Laura Vicuña,7
+REC-966-9047,Colegio Max Fernandez,26,Colegio Max Fernandez,7
+REC-968-25680,Colegio Padre Andrés Cuschieri,5,Colegio Padre Andrés Cuschieri,7
+REC-821-187,Colegio San Antonio De Pucara,57,Colegio San Antonio De Pucara,7
+REC-821-202,Escuela Carlos Medinaceli,26,Escuela Carlos Medinaceli,7
+REC-821-189,Escuela Ceferino Namuncura,7,Escuela Ceferino Namuncura,7
+REC-821-193,Escuela Eusebio Tudela,15,Escuela Eusebio Tudela,7
+REC-970-9050,Escuela Jesus Lara,25,Escuela Jesus Lara,7
+REC-821-25479,Hogar Comunitario Disneylandia,2,Hogar Comunitario Disneylandia,7
+REC-821-26324,Sede Social Alto Higuerani,3,Sede Social Alto Higuerani,7
+REC-965-9039,Sede Social Callaj Chullpa (Colcapirhua),3,Sede Social Callaj Chullpa (Colcapirhua),7
+REC-967-9048,Sede Social de La O.T.B. Martin Cardenas (Ex Complejo El Carmen),3,Sede Social de La O.T.B. Martin Cardenas (Ex Complejo El Carmen),7
+REC-821-139,U. E. 1ro. de Mayo,14,U. E. 1ro. de Mayo,7
+REC-821-25881,U. E. 21 de Septiembre,3,U. E. 21 de Septiembre,7
+REC-821-26321,U. E. Bolivia Holanda,3,U. E. Bolivia Holanda,7
+REC-821-25880,U. E. El Mirador,3,U. E. El Mirador,7
+REC-821-25886,U. E. Juancito Pinto B,21,U. E. Juancito Pinto B,7
+REC-821-25901,U. E. Luz y Verdad,3,U. E. Luz y Verdad,7
+REC-964-26468,U. E. Nuestra Señora de La Paz,10,U. E. Nuestra Señora de La Paz,7
+REC-821-25902,U. E. Padre Luis Diez del Pozo,11,U. E. Padre Luis Diez del Pozo,7
+REC-821-25929,U. E. Patria Nueva,18,U. E. Patria Nueva,7
+REC-970-9051,U. E. Prof. Benedicto Durán Ortíz,9,U. E. Prof. Benedicto Durán Ortíz,7
+REC-821-25879,U. E. San Francisco Javier,10,U. E. San Francisco Javier,7
+REC-821-229,U. E. San Nicolas Club de Leones,17,U. E. San Nicolas Club de Leones,7
+REC-821-25930,U. E. Tiquirani,8,U. E. Tiquirani,7
+REC-963-25681,U.E. 27 de Mayo,6,U.E. 27 de Mayo,7
+REC-821-32411,U.E. Alto Florida,2,U.E. Alto Florida,7
+REC-821-26148,U.E. Ana María Romero de Campero,4,U.E. Ana María Romero de Campero,7
+REC-821-195,U.E. Humberto Portocarrero,13,U.E. Humberto Portocarrero,7
+REC-821-25478,U.E. Israel,17,U.E. Israel,7
+REC-821-32410,U.E. La Frontera,2,U.E. La Frontera,7
+REC-821-25358,U.E. Nacional San Isidro,14,U.E. Nacional San Isidro,7
+REC-821-32359,U.E. Octavio Campero Echazu,3,U.E. Octavio Campero Echazu,7
+REC-821-26147,U.E. Prof. Jaime Alfonso Escalante Gutierrez,4,U.E. Prof. Jaime Alfonso Escalante Gutierrez,7
+REC-4515-32176,U.E. San Crispin,4,U.E. San Crispin,7
+REC-968-25679,U.E. San Miguel,15,U.E. San Miguel,7
+REC-821-177,Unidad Educ. Eduardo Lopez O E. Don Bosco,14,Unidad Educ. Eduardo Lopez O E. Don Bosco,7
+REC-821-246,Unidad Educativa Antonio Diez,20,Unidad Educativa Antonio Diez,7
+REC-821-198,Unidad Educativa Bolivia (La Maica),7,Unidad Educativa Bolivia (La Maica),7
+REC-963-25033,Unidad Educativa Daniel Salamanca,21,Unidad Educativa Daniel Salamanca,7
+REC-821-212,Unidad Educativa de La Fuerza Aerea,9,Unidad Educativa de La Fuerza Aerea,7
+REC-821-190,Unidad Educativa Demetrio Canelas,11,Unidad Educativa Demetrio Canelas,8
+REC-821-227,Unidad Educativa Dionisio Morales Choque,25,Unidad Educativa Dionisio Morales Choque,8
+REC-968-9051,Unidad Educativa El Sausalito,15,Unidad Educativa El Sausalito,8
+REC-821-242,Unidad Educativa Hno Pacifico Feletti,15,Unidad Educativa Hno Pacifico Feletti,8
+REC-968-9053,Unidad Educativa La Sagrada Familia,13,Unidad Educativa La Sagrada Familia,8
+REC-821-199,Unidad Educativa Nueva Esperanza,19,Unidad Educativa Nueva Esperanza,8
+REC-964-9046,Unidad Educativa San José de Kami,18,Unidad Educativa San José de Kami,8
+REC-963-25034,Unidad Educativa San Lorenzo,20,Unidad Educativa San Lorenzo,8
+REC-966-9048,Unidad Educativa Simon Bolivar (Sumunpaya),5,Unidad Educativa Simon Bolivar (Sumunpaya),8
+REC-821-230,Unidad Educativa Stefano Hotellier,16,Unidad Educativa Stefano Hotellier,8
+REC-821-244,Unidad Educativa Voces Libres,16,Unidad Educativa Voces Libres,8
+REC-973-1008,(Cárcel) Penitenciaria El Abra,4,(Cárcel) Penitenciaria El Abra,8
+REC-971-1050,(Cárcel) Penitenciaria San Pedro (Sacaba),2,(Cárcel) Penitenciaria San Pedro (Sacaba),8
+REC-975-1010,Colegio Boliviano Japones,39,Colegio Boliviano Japones,8
+REC-982-1017,Colegio Franz Tamayo (Chiñata),19,Colegio Franz Tamayo (Chiñata),8
+REC-985-25031,Colegio Nataniel Aguirre,7,Colegio Nataniel Aguirre,8
+REC-974-1049,Colegio Puerto Mejillones,15,Colegio Puerto Mejillones,8
+REC-973-1006,Colegio Quintanilla,31,Colegio Quintanilla,8
+REC-984-1019,Colegio Rene Fernandez Becerra,4,Colegio Rene Fernandez Becerra,8
+REC-974-1051,Colegio Señor De Mayo,16,Colegio Señor De Mayo,8
+REC-980-1015,Escuela 6 de Junio Tacopoca,12,Escuela 6 de Junio   Tacopoca,8
+REC-977-1012,Escuela Carlos Peredo Sandoval,39,Escuela Carlos Peredo Sandoval,8
+REC-3011-1014,Escuela Copacabana,19,Escuela Copacabana,8
+REC-971-1049,Escuela German Busch,26,Escuela German Busch,8
+REC-976-1011,Escuela Guadalupe,30,Escuela Guadalupe,8
+REC-972-1005,Escuela Jesus Terceros,17,Escuela Jesus Terceros,8
+REC-971-1048,Escuela Man Cesped,20,Escuela Man Cesped,9
+REC-971-1046,Escuela Natalio Arauco,14,Escuela Natalio Arauco,9
+REC-983-1018,Escuela Rene Barrientos Ortuño (Ucuchi),3,Escuela Rene Barrientos Ortuño (Ucuchi),9
+REC-971-1053,Instituto Tecnico Sacaba (ITSA),3,Instituto Tecnico Sacaba (ITSA),9
+REC-971-1047,Liceo De Señoritas Sacaba,28,Liceo De Señoritas Sacaba,9
+REC-971-25928,U. E. 27 de Mayo,3,U. E. 27 de Mayo,9
+REC-4263-25949,U. E. Challviri,3,U. E. Challviri,9
+REC-980-25903,U. E. Plurinacional,3,U. E. Plurinacional,9
+REC-971-25690,U. E. Roberto Nicoli Parietti,2,U. E. Roberto Nicoli Parietti,9
+REC-971-25692,U.E. 1ro. de Mayo,3,U.E. 1ro. de Mayo,9
+REC-4201-25648,U.E. 2 de Agosto,2,U.E. 2 de Agosto,9
+REC-971-25578,U.E. Antofagasta,11,U.E. Antofagasta,9
+REC-971-32357,U.E. Chimboco,4,U.E. Chimboco,9
+REC-971-25691,U.E. El Moro,2,U.E. El Moro,9
+REC-4199-25646,U.E. Emiliano Villazón,4,U.E. Emiliano Villazón,9
+REC-982-26454,U.E. Franz Famayo,1,U.E. Franz Tamayo,9
+REC-980-25581,U.E. Hugo Chavez Frias,11,U.E. Hugo Chavez Frias,9
+REC-971-26452,U.E. José Nicolás Maldonado,8,U.E. José Nicolás Maldonado,9
+REC-973-25694,U.E. José Vía García,1,U.E. José Vía García,9
+REC-974-1053,U.E. Marcelo Quiroga Santa Cruz (Pacata),12,U.E. Marcelo Quiroga Santa Cruz (Pacata),9
+REC-976-32078,U.E. Mariscal Antonio Jose de Sucre,2,U.E. Mariscal Antonio Jose de Sucre,9
+REC-3993-25304,U.E. Nuevo Amanecer,8,U.E. Nuevo Amanecer,9
+REC-973-25693,U.E. Puntiti Chico,7,U.E. Puntiti Chico,9
+REC-971-25933,U.E. República del Ecuador,24,U.E. República del Ecuador,9
+REC-3994-25305,U.E. Tutimayu,5,U.E. Tutimayu,9
+REC-973-25695,U.E. Villa Animas,1,U.E. Villa Animas,9
+REC-971-25580,U.E. Villa Clotilde,5,U.E. Villa Clotilde,9
+REC-971-1054,Unidad Educativa 27 de Agosto,10,Unidad Educativa 27 de Agosto,9
+REC-971-1051,Unidad Educativa Boliviano Británico,26,Unidad Educativa Boliviano Británico,9
+REC-976-1013,Unidad Educativa Ceilab,8,Unidad Educativa Ceilab,9
+REC-973-1010,Unidad Educativa del Valle,16,Unidad Educativa del Valle,9
+REC-974-1054,Unidad Educativa Edmundo Bojanowski,13,Unidad Educativa Edmundo Bojanowski,9
+REC-971-1055,Unidad Educativa Entre Rios,4,Unidad Educativa Entre Rios,9
+REC-976-1012,Unidad Educativa Hernán Rivero Fiorilo,17,Unidad Educativa Hernán Rivero Fiorilo,9
+REC-973-1009,Unidad Educativa Israelí El Abra,24,Unidad Educativa Israelí El Abra,9
+REC-973-1011,Unidad Educativa Kanata,10,Unidad Educativa Kanata,9
+REC-979-1013,Unidad Educativa Larati,4,Unidad Educativa Larati,9
+REC-981-1016,Unidad Educativa Pampilla,9,Unidad Educativa Pampilla,9
+REC-974-1052,Unidad Educativa René Barrientos Ortuño,7,Unidad Educativa René Barrientos Ortuño,9
+REC-971-1056,Unidad Educativa Republica de Italia,11,Unidad Educativa Republica de Italia,9
+REC-971-1052,Unidad Educativa Ulincate,8,Unidad Educativa Ulincate,9
+REC-974-1050,Unidad Educativa Villa Graciela,12,Unidad Educativa Villa Graciela,9
+REC-1059-26064,Centro Polifuncional Cesarzama,2,Centro Polifuncional Cesarzama,10
+REC-1049-1228,Colegio Eduardo Avaroa (P.Villarroel),8,Colegio Eduardo Avaroa (P.Villarroel),10
+REC-1002-1035,Colegio Fe y Alegria,12,Colegio Fe y Alegria,10
+REC-992-25033,Colegio Francisco Vignaud,6,Colegio Francisco Vignaud,10
+REC-1054-1232,Colegio Juan Pablo II (Sacta),24,Colegio Juan Pablo II (Sacta),10
+REC-1051-1230,Colegio Libertad,6,Colegio Libertad,10
+REC-1057-1235,Colegio Marcelo Quiroga Santa Cruz,15,Colegio Marcelo Quiroga Santa Cruz,10
+REC-3013-1043,Colegio Mixto Tecnico Hum. Villa Bolivar,4,Colegio Mixto Tecnico Hum. Villa Bolivar,10
+REC-3362-9063,Colegio Nueva Tacopaya,10,Colegio Nueva Tacopaya,10
+REC-1003-1036,Escuela 27 de Mayo,3,Escuela 27 de Mayo,10
+REC-1058-1236,Escuela Ayopaya (P.Villaroel),6,Escuela Ayopaya (P.Villaroel),10
+REC-1053-1231,Escuela Buenas Nuevas (Valle Ivirza),9,Escuela Buenas Nuevas (Valle Ivirza),10
+REC-1056-1234,Escuela Central Villa Nueva,5,Escuela Central Villa Nueva,10
+REC-993-1029,Escuela Cristal Mayu,11,Escuela Cristal Mayu,10
+REC-1004-1037,Escuela Elizardo Perez,11,Escuela Elizardo Perez,10
+REC-1045-1225,Escuela Gerónimo Uzeda Fe y Alegria,18,Escuela Gerónimo Uzeda Fe y Alegria,10
+REC-1007-1047,Escuela La Estrella,4,Escuela La Estrella,10
+REC-1006-1039,Escuela La Estrella (San Gabriel),14,Escuela La Estrella (San Gabriel),10
+REC-1001-1034,Escuela Samuzabeti,16,Escuela Samuzabeti,10
+REC-992-1028,Escuela San Antonio de Villa Tunari,11,Escuela San Antonio de Villa Tunari,10
+REC-1000-1033,Escuela San Jose (V. Tunari),8,Escuela San Jose (V. Tunari),10
+REC-3019-1238,Escuela Senda 6,9,Escuela Senda 6,10
+REC-1055-1233,Escuela Toribio Claure (V. Hermoso),10,Escuela Toribio Claure (V. Hermoso),10
+REC-1005-1038,Escuela Villa 14 de Septiembre,19,Escuela Villa 14 de Septiembre,10
+REC-1046-1226,Nucleo Educativo Entre Rios Tacuaral,4,Nucleo Educativo Entre Rios Tacuaral,10
+REC-2944-1042,Nucleo Escolar Nueva Aroma,6,Nucleo Escolar Nueva Aroma,10
+REC-1047-1227,Nucleo Escolar Puerto Aurora,3,Nucleo Escolar Puerto Aurora,10
+REC-1005-26473,U. E. 14 de Septiembre,9,U. E. 14 de Septiembre,10
+REC-1050-32186,U. E. Bello Horizonte,2,U. E. Bello Horizonte,10
+REC-4454-26435,U. E. Dionisio Morales,2,U. E. Dionisio Morales,10
+REC-1045-25894,U. E. Ernesto Che Guevara,11,U. E. Ernesto Che Guevara,10
+REC-1104-25895,U. E. Evo Morales Ayma,10,U. E. Evo Morales Ayma,10
+REC-1104-26472,U. E. German Busch B,6,U. E. German Busch B,11
+REC-3397-1611,U. E. Marcelo Quiroga Santa Cruz,5,U. E. Marcelo Quiroga Santa Cruz,11
+REC-4455-26436,U. E. Nueva Canaán,3,U. E. Nueva Canaán,11
+REC-4457-26438,U. E. Padresama,3,U. E. Padresama,11
+REC-1050-25893,U. E. San Antonio de Padua,20,U. E. San Antonio de Padua,11
+REC-4403-1032,U.E. 27 de Mayo,2,U.E. 27 de Mayo,11
+REC-3967-1,U.E. 4 de Abril,2,U.E. 4 de Abril,11
+REC-4194-25641,U.E. Agrigento B,3,U.E. Agrigento B,11
+REC-4408-26142,U.E. Avispas,2,U.E. Avispas,11
+REC-4195-25642,U.E. Bolivia,2,U.E. Bolivia,11
+REC-3968-1,U.E. Churo Grande,2,U.E. Churo Grande,11
+REC-4028-25356,U.E. Demetrio Canelas,4,U.E. Demetrio Canelas,11
+REC-1050-30083,U.E. Eben Ezer A,9,U.E. Eben Ezer A,11
+REC-1104-1606,U.E. German Busch A,19,U.E. German Busch A,11
+REC-1106-1607,U.E. Ibuelo,12,U.E. Ibuelo,11
+REC-3669-1,U.E. Ivirizu,3,U.E. Ivirizu,11
+REC-3969-1,U.E. Majo Pampa,2,U.E. Majo Pampa,11
+REC-1045-30075,U.E. Marcelo Quiroga Santa Cruz,12,U.E. Marcelo Quiroga Santa Cruz,11
+REC-1104-25312,U.E. Mcal.Sucre,6,U.E. Mcal.Sucre,11
+REC-3970-1,U.E. Puerto Aroma,1,U.E. Puerto Aroma,11
+REC-4126-25543,U.E. Puerto Patiño,3,U.E. Puerto Patiño,11
+REC-4193-25640,U.E. Rodolfo Illanes,3,U.E. Rodolfo Illanes,11
+REC-3966-1,U.E. San Isidro,6,U.E. San Isidro,11
+REC-3999-25310,U.E. San Luis,4,U.E. San Luis,11
+REC-4424-26311,U.E. Santa Fe A,2,U.E. Santa Fe  A,11
+REC-4196-25643,U.E. Senda III,5,U.E. Senda III,11
+REC-3348-1050,U.E. Simón Rodriguez (Villa Tunari),3,U.E. Simón Rodriguez (Villa Tunari),11
+REC-4425-26312,U.E. Villa Tamborada,4,U.E. Villa Tamborada,11
+REC-999-26149,U.E.T.H. Mariscal Sucre,10,U.E.T.H. Mariscal Sucre,11
+REC-3852-1,Unidad Educativa 1ro de Mayo,5,Unidad Educativa 1ro de Mayo,11
+REC-3122-1240,Unidad Educativa 2 de Marzo,4,Unidad Educativa 2 de Marzo,11
+REC-3176-1241,Unidad Educativa Cesar Zama (Chimore),11,Unidad Educativa Cesar Zama (Chimore),11
+REC-3864-1,Unidad Educativa Israel,4,Unidad Educativa Israel,11
+REC-995-1030,Unidad Educativa Jatun Pampa,5,Unidad Educativa Jatun Pampa,11
+REC-1050-25031,Unidad Educativa Juana Azurduy De Padilla,9,Unidad Educativa Juana Azurduy De Padilla,11
+REC-999-1032,Unidad Educativa Mixta Eterazama,22,Unidad Educativa Mixta Eterazama,11
+REC-3349-1049,Unidad Educativa Paracti (Villa Tunari),2,Unidad Educativa Paracti (Villa Tunari),11
+REC-998-1031,Unidad Educativa Paractito,10,Unidad Educativa Paractito,11
+REC-3081-1044,Unidad Educativa Paraiso Todo Santos,10,Unidad Educativa Paraiso Todo Santos,11
+REC-3665-1,Unidad Educativa San Andrés,3,Unidad Educativa San Andrés,11
+REC-1050-25030,Unidad Educativa San Francisco De Asis,28,Unidad Educativa San Francisco De Asis,11
+REC-1003-1037,Unidad Educativa San Francisco Km 21,6,Unidad Educativa San Francisco Km 21,11
+REC-3727-1,Unidad Educativa Tocopilla,5,Unidad Educativa Tocopilla,11
+REC-3853-1,Unidad Educativa Uncia,4,Unidad Educativa Uncia,11
+REC-3020-1239,Unidad Educativa Valle Tunari,11,Unidad Educativa Valle Tunari,11
+REC-3726-1,Unidad Educativa Villa Nueva,3,Unidad Educativa Villa Nueva,11
+REC-3962-1,Centro de Atencion Al Turista,2,Centro de Atencion Al Turista,12
+REC-3396-9064,Colegio 8 de Septiembre,4,Colegio 8 de Septiembre,12
+REC-2804-1211,Colegio Franz Tamayo,42,Colegio Franz Tamayo,12
+REC-1099-1601,Colegio Juan Jose Carrasco,19,Colegio Juan Jose Carrasco,12
+REC-1060-1321,Colegio Pedro Ignacio Rivero,21,Colegio Pedro Ignacio Rivero,12
+REC-830-2012,Colegio Tte.Cnel. Nataniel Verduguez,4,Colegio Tte.Cnel. Nataniel Verduguez,12
+REC-1035-1206,Colegio Venancio Loss,5,Colegio Venancio Loss,12
+REC-822-2003,Escuela 20 de Diciembre,10,Escuela 20 de Diciembre,12
+REC-1070-1313,Escuela Aguada,3,Escuela Aguada,12
+REC-834-2016,Escuela Central Peña Colorada,2,Escuela Central Peña Colorada,12
+REC-831-2013,Escuela Central Quinori,1,Escuela Central Quinori,12
+REC-3094-1610,Escuela Cotani Bajo,4,Escuela Cotani Bajo,12
+REC-2660-1319,Escuela Dr. Demetrio Canelas,2,Escuela Dr. Demetrio Canelas,12
+REC-1052-1212,Escuela Eduardo Avaroa (Isarzama),12,Escuela Eduardo Avaroa (Isarzama),12
+REC-887-5005,Escuela Experimental Vacas,12,Escuela Experimental Vacas,12
+REC-1064-1304,Escuela Guillermo Viscarra,3,Escuela Guillermo Viscarra,12
+REC-1071-1314,Escuela Humberto Nogales,4,Escuela Humberto Nogales,12
+REC-1100-1603,Escuela Koari (Nucleo Esc. S. Bolivar),4,Escuela Koari (Nucleo Esc. S. Bolivar),12
+REC-822-2002,Escuela Manuel De Ugarte,10,Escuela Manuel De Ugarte,12
+REC-1063-1303,Escuela Mixta Dr. Martin Cardenas,6,Escuela Mixta Dr. Martin Cardenas,12
+REC-837-2019,Escuela Seccional Chari Chari,1,Escuela Seccional Chari Chari,12
+REC-2949-1605,Escuela Seccional Pairumani,4,Escuela Seccional Pairumani,12
+REC-2900-2018,Escuela Seccional Perez,1,Escuela Seccional Perez,12
+REC-889-5007,Escuela Seccional Rodeo A,5,Escuela Seccional Rodeo A,12
+REC-1101-1604,Escuela Seccional Sacabambilla,2,Escuela Seccional Sacabambilla,12
+REC-822-2001,Escuela Simon Rodriguez,11,Escuela Simon Rodriguez,12
+REC-3361-9062,Nucleo Centro Salvia,1,Nucleo Centro Salvia,12
+REC-824-2005,Nucleo Educativo Tipajara,2,Nucleo Educativo Tipajara,12
+REC-1069-1312,Nucleo Escolar Beta Raqay Pampa,5,Nucleo Escolar Beta Raqay Pampa,12
+REC-1039-1214,Nucleo Escolar Duraznillo,1,Nucleo Escolar Duraznillo,12
+REC-823-2004,Nucleo Escolar El Cercado,2,Nucleo Escolar El Cercado,12
+REC-1108-1609,Nucleo Escolar Iluri Grande,3,Nucleo Escolar Iluri Grande,12
+REC-1068-1310,Nucleo Escolar Laguna Grande,5,Nucleo Escolar Laguna Grande,12
+REC-1072-1315,Nucleo Escolar Siquimira,3,Nucleo Escolar Siquimira,12
+REC-1073-1316,Nucleo Escolar Sivingani,2,Nucleo Escolar Sivingani,12
+REC-826-2007,Nucleo Escolar Villa Granado,3,Nucleo Escolar Villa Granado,12
+REC-1067-1307,Nucleo José Claure (U. E. San Vicente),2,Nucleo José Claure (U. E. San Vicente),12
+REC-1025-25028,Sede De La Junta Vecinal De Epizana,4,Sede De La Junta Vecinal De Epizana,12
+REC-3964-1,Sede Sindical De Chahuarani Chico,1,Sede Sindical De Chahuarani Chico,12
+REC-3998-25309,Sede Sindical Yajo Pampa,1,Sede Sindical Yajo Pampa,12
+REC-1062-1302,Sede Social De Tipa Tipa,3,Sede Social De Tipa Tipa,12
+REC-4405-26139,Sede Social Rancho Catalina,1,Sede Social Rancho Catalina,12
+REC-4428-26315,Sede Social Sombrerito,1,Sede Social Sombrerito,12
+REC-3661-1,Sede Social Yungas de Vandiola,2,Sede Social Yungas de Vandiola,12
+REC-1028-1218,U. E. 23 de Mayo,2,U. E. 23 de Mayo,12
+REC-1032-1222,U. E. 6 de Agosto,5,U. E. 6 de Agosto,12
+REC-1074-1317,U. E. Abraham Flores Velasquez,2,U. E. Abraham Flores Velasquez,13
+REC-1042-26470,U. E. Elizardo Pérez,4,U. E. Elizardo Pérez,13
+REC-1099-26455,U. E. Isabel Torrico Arnez,8,U. E. Isabel Torrico Arnez,13
+REC-1033-1223,U. E. Ismael Montes,4,U. E. Ismael Montes,13
+REC-2804-1212,U. E. José Carrasco (Manco Kapac),19,U. E. José Carrasco (Manco Kapac),13
+REC-4248-25925,U. E. Luis Espinal Camps,1,U. E. Luis Espinal Camps,13
+REC-2804-26471,U. E. Mariscal Sucre,3,U. E. Mariscal Sucre,13
+REC-4244-25916,U. E. Tipa Pampa,1,U. E. Tipa Pampa,13
+REC-3093-1305,U.E. 10 de Septiembre,2,U.E. 10 de Septiembre,13
+REC-1060-32079,U.E. 14 de Septiembre,3,U. E. 14 de Septiembre,12
+REC-4585-32297,U.E. 2 de Agosto,2,U.E. 2  de Agosto,13
+REC-4514-32172,U.E. 21 de Septiembre,1,U.E. 21 de Septiembre,13
+REC-4609-32354,U.E. 24 de Marzo,1,U.E. 24 de Marzo,13
+REC-3249-1612,U.E. 4 de Agosto,2,U.E. 4 de Agosto,13
+REC-1029-1219,U.E. Angel Escobar,2,U.E. Angel Escobar,13
+REC-4125-25542,U.E. Boqueron K`Asa,4,U.E. Boqueron K`Asa,13
+REC-987-1022,U.E. Candelaria,10,U.E. Candelaria,13
+REC-986-26453,U.E. Carmela Albornoz,10,U.E. Carmela Albornoz,13
+REC-4123-25540,U.E. Chancadora,4,U.E. Chancadora,13
+REC-2939-1025,U.E. Corani Pampa,7,U.E. Corani Pampa,13
+REC-1034-1224,U.E. Daniel Sanchez Bustamante,2,U.E. Daniel Sanchez Bustamante,13
+REC-3996-25307,U.E. David Morato Cañadas,3,U.E. David Morato Cañadas,13
+REC-1027-1205,U.E. Eduardo Abaroa,3,U.E. Eduardo Abaroa,13
+REC-4480-32071,U.E. Elizardo Perez,1,U.E. Elizardo Perez,13
+REC-4476-32060,U.E. Emilio Grageda Zurita,3,U.E. Emilio Grageda Zurita,13
+REC-3995-25306,U.E. Esteban Arce,3,U.E. Esteban Arce,13
+REC-4520-32214,U.E. Filiberto Alvarado,2,U.E. Filiberto Alvarado,13
+REC-4525-32219,U.E. Gualberto Villarroel,4,U.E. Gualberto Villarroel,13
+REC-4541-32234,U.E. Higus Pampa,1,U.E. Higus Pampa,13
+REC-4409-26143,U.E. Icuna,2,U.E. Icuna,13
+REC-4519-32213,U.E. Jarka Mayu,1,U.E. Jarka Mayu,13
+REC-3961-1,U.E. Javier Gonzales,1,U.E. Javier Gonzales,13
+REC-822-32185,U.E. Jose Nabor Quintana Navia,3,U.E. Jose Nabor Quintana Navia,13
+REC-3991-25302,U.E. Julio Guardia Sandoval de Laimiña,3,U.E. Julio Guardia Sandoval de Laimiña,13
+REC-1024-1201,U.E. La Paz,13,U.E. La Paz,13
+REC-1030-1220,U.E. Ladislao Cabrera de Chillikchi,2,U.E. Ladislao Cabrera de Chillikchi,13
+REC-4540-32233,U.E. Marquilla,1,U.E. Marquilla,13
+REC-4551-32245,U.E. Max Fernández,3,U.E. Max Fernández,13
+REC-4202-25649,U.E. Molle Pampa,1,U.E. Molle Pampa,13
+REC-2804-25314,U.E. Nacional Ayacucho,7,U.E. Nacional Ayacucho,13
+REC-4477-32061,U.E. Nataniel Aguirre,1,U.E. Nataniel Aguirre,13
+REC-4360-26062,U.E. Pedro Domingo Murillo,1,U.E. Pedro Domingo Murillo,13
+REC-4427-26314,U.E. Pico Central,1,U.E. Pico Central,13
+REC-3997-25308,U.E. Redondo,1,U.E. Redondo,13
+REC-1031-1221,U.E. René Barrientos Ortuño,3,U.E. René Barrientos Ortuño,13
+REC-4610-32355,U.E. Rodeo Chico,1,U.E. Rodeo Chico,13
+REC-4000-25311,U.E. Rosario,1,U.E. Rosario,13
+REC-986-1021,U.E. Samuel Fina Savio,17,U.E. Samuel Fina Savio,13
+REC-822-32073,U.E. San Adalberto Fe y Alegría,1,U.E. San Adalberto Fe y Alegría,13
+REC-4203-25650,U.E. San Antonio,1,U.E. San Antonio,13
+REC-1042-25932,U.E. San Marcos,21,U.E. San Marcos,13
+REC-2938-1023,U.E. San Miguel,2,U.E. San Miguel,13
+REC-822-32074,U.E. Simón Bolivar,1,U.E. Simón Bolivar,13
+REC-3012-1026,U.E. Simón Rodriguez (Colomi),1,U.E. Simón Rodriguez (Colomi),13
+REC-986-25702,U.E. Sócrates Villazón,8,U.E. Sócrates Villazón,13
+REC-4537-32231,U.E. Tabla Mayu,1,U.E. Tabla Mayu,13
+REC-989-1024,U.E. Tablas Monte,3,U.E. Tablas Monte,13
+REC-3663-1,Unidad Educativa Antaqawa,1,Unidad Educativa Antaqawa,13
+REC-3018-1308,Unidad Educativa Cauta,1,Unidad Educativa Cauta,13
+REC-1038-1213,Unidad Educativa Challhuani,3,Unidad Educativa Challhuani,13
+REC-3858-1,Unidad Educativa Chaqui Mayu,1,Unidad Educativa Chaqui Mayu,13
+REC-3694-1,Unidad Educativa Dian Pampa,2,Unidad Educativa Dian Pampa,13
+REC-3005-2011,Unidad Educativa Eje Pampa,2,Unidad Educativa Eje Pampa,13
+REC-827-2008,Unidad Educativa Estanzuela,1,Unidad Educativa Estanzuela,13
+REC-833-25027,Unidad Educativa Huanacuni Grande,1,Unidad Educativa Huanacuni Grande,13
+REC-3960-1,Unidad Educativa Jaime Laredo,1,Unidad Educativa Jaime Laredo,14
+REC-3862-1,Unidad Educativa Kewiñal,2,Unidad Educativa Kewiñal,14
+REC-3695-1,Unidad Educativa La Habana,2,Unidad Educativa La Habana,14
+REC-829-2009,Unidad Educativa Lagarpampa,1,Unidad Educativa Lagarpampa,14
+REC-3952-1,Unidad Educativa Laime,1,Unidad Educativa Laime,14
+REC-1066-1309,Unidad Educativa Molinero,2,Unidad Educativa Molinero,14
+REC-825-2006,Unidad Educativa Novillero,2,Unidad Educativa Novillero,14
+REC-832-2014,Unidad Educativa Omereque,9,Unidad Educativa Omereque,14
+REC-1043-1216,Unidad Educativa Palca C,3,Unidad Educativa Palca C,14
+REC-1107-1608,Unidad Educativa Palca T,1,Unidad Educativa Palca T,14
+REC-3723-1,Unidad Educativa Pampas,1,Unidad Educativa Pampas,14
+REC-3860-1,Unidad Educativa Panama,2,Unidad Educativa Panama,14
+REC-2943-1027,Unidad Educativa Paracti (Colomi),5,Unidad Educativa Paracti (Colomi),14
+REC-835-2017,Unidad Educativa Perereta,1,Unidad Educativa Perereta,14
+REC-3965-1,Unidad Educativa Pocotaica,1,Unidad Educativa Pocotaica,14
+REC-3693-1,Unidad Educativa Potrero,1,Unidad Educativa Potrero,14
+REC-828-2010,Unidad Educativa Quiroga,4,Unidad Educativa Quiroga,14
+REC-3667-1,Unidad Educativa Quturi,1,Unidad Educativa Quturi,14
+REC-1041-1209,Unidad Educativa Rio Blanco,10,Unidad Educativa Rio Blanco,14
+REC-3856-1,Unidad Educativa Rodeo,2,Unidad Educativa Rodeo,14
+REC-2803-1203,Unidad Educativa Rodeo Grande,5,Unidad Educativa Rodeo Grande,14
+REC-3866-1,Unidad Educativa Santiago,2,Unidad Educativa Santiago,14
+REC-3117-2021,Unidad Educativa Seibas,1,Unidad Educativa Seibas,14
+REC-3959-1,Unidad Educativa Thago Laguna,1,Unidad Educativa Thago Laguna,14
+REC-3666-1,Unidad Educativa Thago Thago,3,Unidad Educativa Thago Thago,14
+REC-3662-1,Unidad Educativa Tika Pampa,1,Unidad Educativa Tika Pampa,14
+REC-1065-1306,Unidad Educativa Tin Tin,4,Unidad Educativa Tin Tin,14
+REC-1026-1204,Unidad Educativa Tiraque C,2,Unidad Educativa Tiraque C,14
+REC-891-5008,Unidad Educativa Totorapampa,1,Unidad Educativa Totorapampa,14
+REC-3963-1,Unidad Educativa Uchhama Alta,1,Unidad Educativa Uchhama Alta,14
+REC-1075-1318,Unidad Educativa Yana Khakha,1,Unidad Educativa Yana Khakha,14
+REC-1040-1215,Unidad Educativa Yuthupampa,3,Unidad Educativa Yuthupampa,14
+REC-884-26063,(Cárcel) Penitenciaria Arani,1,(Cárcel) Penitenciaria Arani,14
+REC-875-4012,Centro Educativo German Busch Arbieto,8,Centro Educativo German Busch   Arbieto,14
+REC-3668-1,Col. Tec. Ind. Comunitario Marcelo Quiroga,10,Col. Tec. Ind. Comunitario Marcelo Quiroga,14
+REC-928-8007,Colegio Ambrosini,10,Colegio Ambrosini,14
+REC-923-8001,Colegio Juan de Dios Balderrama,26,Colegio Juan de Dios Balderrama,14
+REC-865-4001,Colegio My. Victor Ustariz,12,Colegio My. Victor Ustariz,14
+REC-926-8005,Colegio Nacional Mixto Ucureña,10,Colegio Nacional Mixto Ucureña,15
+REC-931-8009,Colegio Victor Rosales,10,Colegio Victor Rosales,15
+REC-1076-25035,Escuela Adela Zamudio,22,Escuela Adela Zamudio,15
+REC-1076-25036,Escuela Andres Maria Torrico,17,Escuela Andres Maria Torrico,15
+REC-912-7005,Escuela Apillapampa,3,Escuela Apillapampa,15
+REC-3120-7017,Escuela Central Marcavi,2,Escuela Central Marcavi,15
+REC-1086-1413,Escuela Cuchu Muela,3,Escuela Cuchu Muela,15
+REC-879-4016,Escuela Eliseo Torrico Sacabamba,3,Escuela Eliseo Torrico   Sacabamba,15
+REC-865-4003,Escuela Esteban Arze,6,Escuela Esteban Arze,15
+REC-2947-1408,Escuela Experimental Paracaya,13,Escuela Experimental Paracaya,15
+REC-884-5001,Escuela Gualberto Villarroel,14,Escuela Gualberto Villarroel,15
+REC-1079-1406,Escuela Gualberto Villarroel (V. Rivero),9,Escuela Gualberto Villarroel (V. Rivero),15
+REC-868-4007,Escuela Luis Terrazas,1,Escuela Luis Terrazas,15
+REC-886-5004,Escuela Mixta Pocoata,2,Escuela Mixta Pocoata,15
+REC-913-7006,Escuela Prudencio Arauco (Santivañez),11,Escuela Prudencio Arauco (Santivañez),15
+REC-865-4002,Escuela Rene Barrientos O.,7,Escuela Rene Barrientos O.,15
+REC-932-8010,Escuela San Isidro,2,Escuela San Isidro,15
+REC-933-8011,Escuela Santa Maria (Carcaje),7,Escuela Santa Maria (Carcaje),15
+REC-878-4015,Escuela Seccional Arpita,4,Escuela Seccional Arpita,15
+REC-880-4017,Escuela Seccional Challaque,2,Escuela Seccional Challaque,15
+REC-923-8002,Escuela Sucre,15,Escuela Sucre,15
+REC-907-7001,Escuela Victor Barrientos,13,Escuela Victor Barrientos,15
+REC-1076-25042,Liceo Josefa M. Gandarillas (Ex Sucre),20,Liceo Josefa M. Gandarillas (Ex Sucre),15
+REC-2932-7004,Nucleo Central Hornoma,2,Nucleo Central Hornoma,15
+REC-882-4019,Nucleo Escolar Quekoma,2,Nucleo Escolar Quekoma,15
+REC-1087-1414,Nucleo Escolar Yana Rumi,1,Nucleo Escolar Yana Rumi,15
+REC-921-7014,Nucleo Humanistico Sicaya,5,Nucleo Humanistico Sicaya,15
+REC-881-4018,Nucleo Matarani,3,Nucleo Matarani,15
+REC-1076-25041,Sede Sindical Thaco,4,Sede Sindical Thaco,15
+REC-914-25919,Sede Social Chojtama,1,Sede Social Chojtama,15
+REC-917-7010,Sub Central Enrique Encinas (Ex Calera),3,Sub Central Enrique Encinas (Ex Calera),15
+REC-1076-26456,U. E. 18 de Mayo,6,U. E. 18 de Mayo,15
+REC-1080-1407,U. E. 27 de Mayo (Ex Jose B. Pereira),9,U. E. 27 de Mayo (Ex Jose B. Pereira),15
+REC-873-4011,U. E. Arturo Sarmiento de Quiriria,1,U. E. Arturo Sarmiento de Quiriria,15
+REC-4242-25914,U. E. Casimiro López Terrazas,5,U. E. Casimiro López Terrazas,15
+REC-915-7008,U. E. Castor Zambrana Huayñacota,3,U. E. Castor Zambrana Huayñacota,15
+REC-4453-26434,U. E. Complejo Carcaje,6,U. E. Complejo Carcaje,15
+REC-1080-26457,U. E. José Braulio Pereira,7,U. E. José Braulio Pereira,15
+REC-1076-26458,U. E. Libertador Simón Bolívar,1,U. E. Libertador Simón Bolívar,15
+REC-1076-25037,U. E. Manuel A. Villarroel (Ex Bolivar),19,U. E. Manuel A. Villarroel (Ex Bolivar),15
+REC-922-25931,U. E. Orcoma,3,U. E. Orcoma,15
+REC-907-25703,U. E. Oscar Unzaga De La Vega,4,U. E. Oscar Unzaga De La Vega,15
+REC-4250-25927,U. E. Playa Ancha,2,U. E. Playa Ancha,15
+REC-1078-1405,U. E. Rene Barrientos O. La Villa,2,U. E. Rene Barrientos O.   La Villa,15
+REC-1076-25038,U. E. Ruben Ferrufino (Camacho Rancho),5,U. E. Ruben Ferrufino (Camacho Rancho),15
+REC-870-4008,U. E. San José de Calasanz,9,U. E. San José de Calasanz,15
+REC-3724-1,U. E. Thaqu K'asa,1,U. E. Thaqu K’asa,15
+REC-4235-25896,U. E. Villa El Carmen,1,U. E. Villa El Carmen,15
+REC-4112-25521,U.E. Ana Rancho,3,U.E. Ana Rancho,16
+REC-884-5002,U.E. Arani,12,U.E. Arani,16
+REC-4176-25579,U.E. Betty Barrientos,3,U.E. Betty Barrientos,16
+REC-4113-25522,U.E. Chullpa Loma,2,U.E. Chullpa Loma,16
+REC-923-32304,U.E. El Porvenir,2,U.E. El Porvenir,16
+REC-871-4009,U.E. Esteban Andia Escobar,1,U.E. Esteban Andia Escobar,16
+REC-909-32075,U.E. Jaime Mendez Quiroga,2,U.E. Jaime Mendez Quiroga,16
+REC-872-4010,U.E. La Viña,2,U.E. La Viña,16
+REC-923-32303,U.E. Perez Rancho,1,U.E. Perez Rancho,16
+REC-4606-32351,U.E. Phinquina,1,U.E. Phinquina,16
+REC-907-32076,U.E. Rodolfo Montaño Valderrama,2,U.E. Rodolfo Montaño Valderrama,16
+REC-4426-26313,U.E. Serrano,1,U.E. Serrano,16
+REC-4430-26317,U.E. Tolata Chico,2,U.E. Tolata Chico,16
+REC-876-4013,Unidad Educativa 6 de Junio Mamanaca,4,Unidad Educativa 6 de Junio Mamanaca,16
+REC-3119-4021,Unidad Educativa Alfamayu,1,Unidad Educativa Alfamayu,16
+REC-877-4014,Unidad Educativa Antonio Arnez Aranjuez,2,Unidad Educativa Antonio Arnez  Aranjuez,16
+REC-883-4020,Unidad Educativa Apillapa,1,Unidad Educativa Apillapa,16
+REC-919-7012,Unidad Educativa Caporaya,2,Unidad Educativa Caporaya,16
+REC-3725-2,Unidad Educativa Carlos Canelas,20,Unidad Educativa Carlos Canelas,16
+REC-924-8003,Unidad Educativa Chullpas,3,Unidad Educativa Chullpas,16
+REC-885-5003,Unidad Educativa Collpaciaco,3,Unidad Educativa Collpaciaco,16
+REC-909-7002,Unidad Educativa Custodio Ayaviri,15,Unidad Educativa Custodio Ayaviri,16
+REC-910-7003,Unidad Educativa Gustavo Garcia (Charamo),4,Unidad Educativa Gustavo Garcia (Charamo),16
+REC-867-4006,Unidad Educativa Huasa Rancho,1,Unidad Educativa Huasa Rancho,16
+REC-925-8004,Unidad Educativa Huasacalle,4,Unidad Educativa Huasacalle,16
+REC-866-4005,Unidad Educativa Huayculi,4,Unidad Educativa Huayculi,16
+REC-869-4004,Unidad Educativa Huerta Mayu,2,Unidad Educativa Huerta Mayu,16
+REC-920-7013,Unidad Educativa Jose Rivera,2,Unidad Educativa Jose Rivera,16
+REC-907-7002,Unidad Educativa Juana Azurduy De Padilla,9,Unidad Educativa Juana Azurduy De Padilla,16
+REC-3668-2,Unidad Educativa Martín Cárdenas Hermoso,3,Unidad Educativa Martín Cárdenas Hermoso,16
+REC-1076-25040,Unidad Educativa Mayor Rocha (Yacanahuyo,5,Unidad Educativa Mayor Rocha (Yacanahuyo,16
+REC-1078-1406,Unidad Educativa Molle Huma,4,Unidad Educativa Molle Huma,16
+REC-918-7011,Unidad Educativa Pampa Churihua,1,Unidad Educativa Pampa Churihua,16
+REC-916-7009,Unidad Educativa Rocha Rancho,3,Unidad Educativa Rocha Rancho,16
+REC-927-8006,Unidad Educativa Santa Lucia,3,Unidad Educativa Santa Lucia,16
+REC-930-8008,Unidad Educativa Siches,2,Unidad Educativa Siches,16
+REC-1085-1412,Unidad Educativa Tacachi,4,Unidad Educativa Tacachi,16
+REC-1076-25039,Unidad Educativa Tajamar,4,Unidad Educativa Tajamar,16
+REC-1076-25043,Unidad Educativa Tambillo Chico,2,Unidad Educativa Tambillo Chico,16
+REC-3121-7016,Unidad Educativa Tokoalla,1,Unidad Educativa Tokoalla,16
+REC-2947-1409,Unidad Educativa Wañakahua,2,Unidad Educativa Wañakahua,16
+REC-3953-1,Unidad Educativa Yatamoco,3,Unidad Educativa Yatamoco,16
+REC-851-3013,Colegio Rene Barrientos Ortuño Piusilla,3,Colegio Rene Barrientos Ortuño  Piusilla,17
+REC-852-3014,Colegio Secundario Cocapata,2,Colegio Secundario Cocapata,17
+REC-843-3011,Colegio Simon Bolivar Fe y Alegria,8,Colegio Simon Bolivar Fe y Alegria,17
+REC-946-9025,Esc. Rene Barrientos Ortuño (Itapaya),7,Esc. Rene Barrientos Ortuño (Itapaya),17
+REC-864-3019,Escuela 15 de Febrero (El Choro),4,Escuela 15 de Febrero (El Choro),17
+REC-861-3025,Escuela 26 de Mayo Chaupisuyo B,4,Escuela 26 de Mayo   Chaupisuyo B,17
+REC-949-9027,Escuela Bolviana Americana,12,Escuela Bolviana Americana,17
+REC-3017-1114,Escuela Challa Grande,2,Escuela  Challa Grande,17
+REC-3007-3021,Escuela Choquecamata (Falsuri),2,Escuela Choquecamata (Falsuri),17
+REC-3016-1113,Escuela Chuñu Chuñini,3,Escuela Chuñu Chuñini,17
+REC-1092-1505,Escuela Coyuma,1,Escuela Coyuma,17
+REC-894-6003,Escuela E Internado Dario Antezana V.,3,Escuela E Internado Dario Antezana V.,17
+REC-903-6011,Escuela Elizardo Perez (Totorapampa),4,Escuela Elizardo Perez (Totorapampa),17
+REC-853-3017,Escuela Gildaro Antezana Rojas,4,Escuela Gildaro Antezana Rojas,17
+REC-860-3026,Escuela Hilarion Grageda Yayani,4,Escuela Hilarion Grageda   Yayani,17
+REC-961-9041,Escuela Ismael Montes,16,Escuela Ismael Montes,17
+REC-2948-1512,Escuela Jorenko Villa Verde,2,Escuela Jorenko Villa Verde,17
+REC-893-6002,Escuela Juana Azurduy Pongo K'Asa,2,Escuela Juana Azurduy   Pongo K’Asa,17
+REC-858-3024,Escuela Julio Espinoza Canelas Punacachi,4,Escuela Julio Espinoza Canelas Punacachi,17
+REC-896-6005,Escuela Marcelo Quiroga Santa Cruz,4,Escuela Marcelo Quiroga Santa Cruz,17
+REC-842-3008,Escuela Mariano Baptista (Calchani),2,Escuela Mariano Baptista (Calchani),17
+REC-850-3012,Escuela Mariano Baptista Morochata,6,Escuela Mariano Baptista  Morochata,17
+REC-904-6012,Escuela Martin Cardenas (Tujuta),1,Escuela Martin Cardenas (Tujuta),17
+REC-959-9054,Escuela Martín Cardenas,21,Escuela Martín Cardenas,17
+REC-959-9053,Escuela Melchor Cuadros,30,Escuela Melchor Cuadros,17
+REC-3247-1117,Escuela Monseñor Angel Gelmi,3,Escuela Monseñor Angel Gelmi,17
+REC-892-6001,Escuela Nataniel Aguirre,4,Escuela Nataniel Aguirre,17
+REC-2925-3023,Escuela Oscar Alfaro Villa Vinto,5,Escuela Oscar Alfaro   Villa Vinto,17
+REC-859-3027,Escuela Pedro Domingo Murillo Calientes,4,Escuela Pedro Domingo Murillo  Calientes,17
+REC-3116-3030,Escuela Seccional Machacayma,5,Escuela Seccional Machacayma,17
+REC-901-6009,Escuela Seccional Rene Barrientos,2,Escuela Seccional Rene Barrientos,17
+REC-942-9021,Escuela Sucre (Sipe Sipe),23,Escuela Sucre (Sipe Sipe),17
+REC-905-6013,Escuela Vicente Donoso (Aguas Calientes),1,Escuela Vicente Donoso (Aguas Calientes),17
+REC-1091-1504,Escuela Vilacayma,2,Escuela Vilacayma,17
+REC-1021-1112,Nucleo Escolar Confital,2,Nucleo Escolar Confital,17
+REC-3008-3016,Nucleo Escolar Pedro Laime Chuspi,2,Nucleo Escolar Pedro Laime Chuspi,17
+REC-3958-1,Nucleo Escolar Simon Bolivar (Thiomoko),9,Nucleo Escolar Simon Bolivar (Thiomoko),17
+REC-3006-3020,Nucleo German Busch (Chillavi),1,Nucleo German Busch (Chillavi),17
+REC-1022-1115,Sede Comunal Kalliri,1,Sede Comunal Kalliri,17
+REC-4243-25915,U. E. 12 de Abril,1,U. E. 12 de Abril,17
+REC-4237-25909,U. E. Ascasivi,1,U. E. Ascasivi,17
+REC-959-26464,U. E. Carmen Rosa Salguero,3,U. E. Carmen Rosa Salguero,17
+REC-949-26319,U. E. Cohachaca Chico,5,U. E. Cohachaca Chico,18
+REC-962-26465,U. E. Combuyo,3,U. E. Combuyo,18
+REC-4236-25908,U. E. Cotani,2,U. E. Cotani,18
+REC-4239-25911,U. E. Cuesta Cuchu,1,U. E. Cuesta Cuchu,18
+REC-945-25906,U. E. German Busch,7,U. E. German Busch,18
+REC-945-25907,U. E. Isidoro Carrasco Olguín,5,U. E. Isidoro Carrasco Olguín,18
+REC-4241-25913,U. E. Lirimani,1,U. E. Lirimani,18
+REC-4238-25910,U. E. Llajma,1,U. E. Llajma,18
+REC-959-26466,U. E. María Ayma,6,U. E. María Ayma,18
+REC-959-26467,U. E. Nuestra Señora del Rosario,3,U. E. Nuestra Señora del Rosario,18
+REC-4240-25912,U. E. Qhulaya,2,U. E. Qhulaya,18
+REC-4245-25917,U. E. Raymundo Herman Pint,1,U. E. Raymundo Herman Pint,18
+REC-4246-25918,U. E. Sauce Rancho,1,U. E. Sauce Rancho,18
+REC-4249-25926,U. E. Tuiruni,1,U. E. Tuiruni,18
+REC-4247-25924,U. E. Viloma Cala Cala,3,U. E. Viloma Cala Cala,18
+REC-959-25700,U.E. 5 de Septiembre,5,U.E. 5 de Septiembre,18
+REC-897-6006,U.E. Adolfo Mercado,5,U.E. Adolfo Mercado,18
+REC-4404-1118,U.E. Apharumiri,1,U.E. Apharumiri,18
+REC-4002-25316,U.E. Arasaya,2,U.E. Arasaya,18
+REC-959-25699,U.E. Avelino Mérida Zubieta,8,U.E. Avelino Mérida Zubieta,18
+REC-959-26462,U.E. Bartolina Sisa,3,U.E. Bartolina Sisa,18
+REC-1095-1508,U.E. Carpani,2,U.E. Carpani,18
+REC-1090-1503,U.E. Challoma,1,U.E. Challoma,18
+REC-863-3009,U.E. Chamacoma,2,U.E. Chamacoma,17
+REC-4001-25315,U.E. Chillca Grande,1,U.E. Chillca Grande,18
+REC-4608-32353,U.E. Constantino Velasco,3,U.E. Constantino Velasco,18
+REC-4410-26144,U.E. Coracaba,1,U.E. Coracaba,18
+REC-942-25696,U.E. Daniel Albornoz I,2,U.E. Daniel Albornoz I,18
+REC-4205-25652,U.E. Dña. Adela Zamudio,2,U.E. Dña. Adela Zamudio,18
+REC-902-6010,U.E. Genoveva Rios,1,U.E. Genoveva Rios,18
+REC-4522-32216,U.E. Huajchamayu,1,U.E. Huajchamayu,18
+REC-838-25360,U.E. Jose Miguel Lanza,12,U.E. Jose Miguel Lanza,18
+REC-4429-26316,U.E. Juan Arrutia,1,U.E. Juan Arrutia,18
+REC-845-3005,U.E. Julian Apaza de Pocanchi,2,U.E. Julian Apaza de Pocanchi,18
+REC-3656-1,U.E. Julio Dario Dazzi,2,U.E. Julio Dario Dazzi,18
+REC-4406-26140,U.E. Karhuani,1,U.E. Karhuani,18
+REC-4109-25518,U.E. La Llave,2,U.E. La Llave,18
+REC-3992-25303,U.E. Lacolaconi,2,U.E. Lacolaconi,18
+REC-1019-1110,U.E. Lacuyo,3,U.E. Lacuyo,18
+REC-4478-32069,U.E. Lagunillas,2,U.E. Lagunillas,18
+REC-4607-32352,U.E. Marcelo Quiroga Santa Cruz,1,U.E. Marcelo Quiroga Santa Cruz,18
+REC-1093-1506,U.E. Mejillones de Villa Victoria,2,U.E. Mejillones de Villa Victoria,18
+REC-4359-26061,U.E. Muñoz Cueva,1,U.E. Muñoz Cueva,18
+REC-1089-1502,U.E. San Juan de La Comuna,1,U.E. San Juan de La Comuna,18
+REC-895-25359,U.E. San Pedro,1,U.E. San Pedro,18
+REC-4111-25520,U.E. Seque Rancho,3,U.E. Seque Rancho,18
+REC-1088-1501,U.E. Simón Bolivar,4,U.E. Simón Bolivar,18
+REC-962-26463,U.E. Simón I. Patiño,4,U.E. Simón I. Patiño,18
+REC-959-25701,U.E. Soledad Rivas,5,U.E. Soledad Rivas,18
+REC-1097-1510,U.E. Tangaleque,1,U.E. Tangaleque,18
+REC-4204-25651,U.E. Tocorani,2,U.E. Tocorani,18
+REC-4475-32059,U.E. Tumuyo,1,U.E. Tumuyo,18
+REC-2919-3016,U.E. Tunari,3,U.E. Tunari,18
+REC-1012-1102,U.E. Tunas Vinto,2,U.E. Tunas Vinto,18
+REC-4124-25541,U.E. Tupac Katari,1,U.E. Tupac Katari,18
+REC-1098-1511,U.E. Vilapampa,1,U.E. Vilapampa,18
+REC-4411-26146,U.E. Vilomilla,3,U.E. Vilomilla,18
+REC-1096-1509,U.E. Yarvicoya,2,U.E. Yarvicoya,19
+REC-4479-32070,U.E. Zenobio Gallardo,1,U.E. Zenobio Gallardo,19
+REC-962-26461,U.E. Álvaro García Linera,5,U.E. Álvaro García Linera,18
+REC-3955-1,Unidad Educativa 3 de Abril,12,Unidad Educativa 3 de Abril,19
+REC-942-9022,Unidad Educativa Andres Uzeda Ocampo,22,Unidad Educativa Andres Uzeda Ocampo,19
+REC-898-6007,Unidad Educativa Aniceto Arce,2,Unidad Educativa Aniceto Arce,19
+REC-962-9042,Unidad Educativa Anocaraire,14,Unidad Educativa Anocaraire,19
+REC-2929-6008,Unidad Educativa Auquipampa,3,Unidad Educativa Auquipampa,19
+REC-3954-1,Unidad Educativa Caramarca Collpa,4,Unidad Educativa Caramarca Collpa,19
+REC-3957-1,Unidad Educativa Caviloma,7,Unidad Educativa  Caviloma,19
+REC-3014-1108,Unidad Educativa Central Villa Pereira,3,Unidad Educativa Central Villa Pereira,19
+REC-3657-1,Unidad Educativa Changolla,2,Unidad Educativa Changolla,19
+REC-3009-3010,Unidad Educativa Chapisuyo A,3,Unidad Educativa Chapisuyo A,19
+REC-2909-3007,Unidad Educativa Charahuaytu,4,Unidad Educativa Charahuaytu,19
+REC-3010-3029,Unidad Educativa Chiaraje,2,Unidad Educativa Chiaraje,19
+REC-1014-1104,Unidad Educativa Chullpa K'Asa,1,Unidad Educativa Chullpa K’Asa,19
+REC-3653-1,Unidad Educativa Colorado,3,Unidad Educativa Colorado,19
+REC-959-9056,Unidad Educativa David Arzabe,16,Unidad Educativa David Arzabe,19
+REC-3652-1,Unidad Educativa El Chorito,1,Unidad Educativa El Chorito,19
+REC-3849-1,Unidad Educativa Humamarca,2,Unidad Educativa Humamarca,19
+REC-855-3022,Unidad Educativa Icari,2,Unidad Educativa Icari,19
+REC-3650-1,Unidad Educativa Iglesiani,1,Unidad Educativa Iglesiani,19
+REC-2946-1111,Unidad Educativa Japo K'Asa,4,Unidad Educativa Japo K’Asa,19
+REC-3660-1,Unidad Educativa Katariri,3,Unidad Educativa Katariri,19
+REC-3175-9051,Unidad Educativa Keraya,2,Unidad Educativa Keraya,19
+REC-3696-1,Unidad Educativa Kjarkas,2,Unidad Educativa Kjarkas,19
+REC-1017-1106,Unidad Educativa Llavini,2,Unidad Educativa Llavini,19
+REC-841-3004,Unidad Educativa Machaca,1,Unidad Educativa Machaca,19
+REC-3651-1,Unidad Educativa Maravillas,2,Unidad Educativa Maravillas,19
+REC-1018-1107,Unidad Educativa Norberto Jimenez,3,Unidad Educativa Norberto Jimenez,19
+REC-3649-1,Unidad Educativa Pucarani Grande,1,Unidad Educativa Pucarani Grande,19
+REC-1013-1103,Unidad Educativa Ramadas,3,Unidad Educativa Ramadas,19
+REC-2906-3002,Unidad Educativa Sabino Wallku,2,Unidad Educativa Sabino Wallku,19
+REC-959-9055,Unidad Educativa Sagrada Familia,15,Unidad Educativa Sagrada Familia,19
+REC-3015-1109,Unidad Educativa San Antonio,2,Unidad Educativa San Antonio,19
+REC-945-9024,Unidad Educativa Sauce Rancho,14,Unidad Educativa Sauce Rancho,19
+REC-849-1,Unidad Educativa Sisi Palermo,2,Unidad Educativa Sisi Palermo,19
+REC-1011-1101,Unidad Educativa Sucre,7,Unidad Educativa Sucre,19
+REC-943-9022,Unidad Educativa Suticollo,15,Unidad Educativa Suticollo,19
+REC-840-3003,Unidad Educativa Tapaza,1,Unidad Educativa Tapaza,19
+REC-3956-1,Unidad Educativa Toribio Claure,3,Unidad Educativa Toribio Claure,19
+REC-3654-1,Unidad Educativa Totorani,3,Unidad Educativa Totorani,19
+REC-950-9028,Unidad Educativa Uchu Uchu,2,Unidad Educativa Uchu Uchu,19
+REC-2908-3006,Unidad Educativa Villa Pucara,2,Unidad Educativa Villa Pucara,19
+REC-944-9023,Unidad Educativa Viloma,7,Unidad Educativa Viloma,19
+REC-2945-1105,Unidad Educativa Waca Playa,3,Unidad Educativa Waca Playa,19
+REC-3655-1,Unidad Escolar Tupac Katari Tarujayña,1,Unidad Escolar Tupac Katari   Tarujayña,19
+REC-934-25048,(Cárcel) Penal San Pablo,2,(Cárcel) Penal San Pablo,20
+REC-957-9037,Aldeas S.O.S,9,Aldeas S.O.S,20
+REC-936-9016,Centro Integral Niño Jesus Fe y Alegria,9,Centro Integral Niño Jesus Fe y Alegria,20
+REC-941-9021,Centro Internado Misicuni,3,Centro Internado Misicuni,20
+REC-934-25031,Colegio Cristina Prada,13,Colegio Cristina Prada,20
+REC-934-25032,Colegio Franz Tamayo,22,Colegio Franz Tamayo,20
+REC-938-9019,Colegio Nacional Calama (Nueva Infraestructura),6,Colegio Nacional Calama (Nueva Infraestructura),20
+REC-951-9029,Colegio San Miguel (Tiquipaya),17,Colegio San Miguel (Tiquipaya),20
+REC-951-9030,Colegio Simon Bolivar (Tiquipaya),31,Colegio Simon Bolivar (Tiquipaya),20
+REC-934-25034,Escuela 12 de Septiembre,15,Escuela 12 de Septiembre,20
+REC-934-25035,Escuela Arturo Quitón,18,Escuela Arturo Quitón,20
+REC-956-9035,Escuela Eugenia Ravasco,11,Escuela Eugenia Ravasco,20
+REC-936-9015,Escuela Felix Martinez,27,Escuela Felix Martinez,20
+REC-934-25043,Escuela Fidelia C. De Sanchez,11,Escuela Fidelia C. De Sanchez,20
+REC-957-9036,Escuela Isaac Attie,13,Escuela Isaac Attie,20
+REC-3115-9050,Escuela Seccional Waripucara,1,Escuela Seccional Waripucara,20
+REC-934-25036,Escuela Simón Bolivar,15,Escuela Simón Bolivar,20
+REC-934-25042,Escuela Tomas Bata,12,Escuela Tomas Bata,20
+REC-952-9031,Escuela Toribio Claure,28,Escuela Toribio Claure,20
+REC-934-25037,Instituto Particular Quillacollo,14,Instituto Particular Quillacollo,20
+REC-939-9020,Instituto Tecnologico El Paso,9,Instituto Tecnologico El Paso,20
+REC-934-25039,Liceo América,22,Liceo América,20
+REC-937-9016,Normal Simón Rodríguez (Ex Nucleo Escolar Paucarpata),14,Normal Simón Rodríguez (Ex Nucleo Escolar Paucarpata),20
+REC-954-9033,Nucleo Educativo Chapisirca,4,Nucleo Educativo Chapisirca,20
+REC-934-25050,Teofilo Vargas Candia B,21,Teofilo Vargas Candia B,20
+REC-955-26460,U. E. Constantino I,2,U. E. Constantino I,20
+REC-939-25684,U. E. El Paso A,16,U. E. El Paso  A,20
+REC-935-9014,U. E. Jose Miguel Lanza (Illataco),9,U. E. Jose Miguel Lanza (Illataco),20
+REC-938-9017,U. E. Mcal. José Ballivian,14,U. E. Mcal. José Ballivian,20
+REC-938-9018,U. E. Milivoy Eterovic Matenda,13,U. E. Milivoy Eterovic Matenda,20
+REC-934-26469,U. E. Nuestra Señora de Urkupiña,2,U. E. Nuestra Señora de Urkupiña,20
+REC-4262-25948,U. E. Potrero,7,U. E. Potrero,21
+REC-941-9020,U. E. Rene Barrienos Ortuño (Misicuni),2,U. E. Rene Barrienos Ortuño (Misicuni),21
+REC-934-26320,U. E. San Martín de Porres,3,U. E. San Martín de Porres,21
+REC-957-25904,U. E. Titos Linde,3,U. E. Titos Linde,21
+REC-934-25905,U. E. Tunari,8,U. E. Tunari,21
+REC-934-25683,U.E. 12 de Enero B,5,U.E. 12 de Enero B,21
+REC-934-25682,U.E. 1ro. de Mayo,4,U.E. 1ro. de Mayo,21
+REC-934-25483,U.E. 21 de Septiembre,13,U.E. 21 de Septiembre,21
+REC-934-32301,U.E. 23 de Marzo,3,U.E. 23 de Marzo,21
+REC-934-32360,U.E. Cerro Cota,2,U.E. Cerro Cota,21
+REC-938-26182,U.E. Cotapachi,3,U.E. Cotapachi,21
+REC-4200-25647,U.E. Cuatro Esquinas,1,U.E. Cuatro Esquinas,21
+REC-951-32302,U.E. Encanto Pampa,2,U.E. Encanto Pampa,21
+REC-951-25697,U.E. La Floresta,6,U.E. La Floresta,21
+REC-939-25685,U.E. Molle Molle,2,U.E. Molle Molle,21
+REC-951-25698,U.E. Monseñor Salomón Romero,10,U.E. Monseñor Salomón Romero,21
+REC-936-25687,U.E. Oscar Alfaro,4,U.E. Oscar Alfaro,21
+REC-936-25688,U.E. Pocpocollo,3,U.E. Pocpocollo,21
+REC-934-32077,U.E. Rene Crespo Rico,3,U.E. Rene Crespo Rico,21
+REC-4078-25484,U.E. Rumy Corral,2,U.E. Rumy Corral,21
+REC-934-32299,U.E. San Martín de Porres Tarde,1,U.E. San Martín de Porres Tarde,21
+REC-953-9032,U.E. Santa María Magdalena Postel,8,U.E. Santa María Magdalena Postel,21
+REC-939-25686,U.E. Santiago Apóstol,2,U.E. Santiago Apóstol,21
+REC-952-26459,U.E. Técnico Humanístico San Gabriel,3,U.E. Técnico Humanístico San Gabriel,21
+REC-955-26151,U.E. Técnico Humanístico San Rafael,3,U.E. Técnico Humanístico San Rafael,21
+REC-934-25689,U.E. Villa Asunción,4,U.E. Villa Asunción,21
+REC-940-9019,Unidad Educativa Bella Vista,23,Unidad Educativa Bella Vista,21
+REC-939-9018,Unidad Educativa El Paso,17,Unidad Educativa El Paso,21
+REC-934-25052,Unidad Educativa Flora Salinas Hinojosa Amalia Echalar,1,Unidad Educativa Flora Salinas Hinojosa Amalia Echalar,21
+REC-934-25049,Unidad Educativa Heroinas,13,Unidad Educativa Heroinas,21
+REC-934-25046,Unidad Educativa Ironcollo,14,Unidad Educativa Ironcollo,21
+REC-952-9032,Unidad Educativa Jesus Maestro,17,Unidad Educativa Jesus Maestro,21
+REC-955-9034,Unidad Educativa Libertad,24,Unidad Educativa Libertad,21
+REC-3863-1,Unidad Educativa Liriuni,1,Unidad Educativa Liriuni,21
+REC-939-9019,Unidad Educativa Maria Auxiliadora,7,Unidad Educativa Maria Auxiliadora,21
+REC-934-25047,Unidad Educativa Marquina,20,Unidad Educativa Marquina,21
+REC-934-32080,Unidad Educativa Marquina (Secundaria),5,Unidad Educativa Marquina (Secundaria),21
+REC-934-25051,Unidad Educativa Martin Cardenas,11,Unidad Educativa Martin Cardenas,21
+REC-3115-9051,Unidad Educativa Montecillo,2,Unidad Educativa Montecillo,21
+REC-934-25033,Unidad Educativa Nestor Adriazola (Ex Colegio Nacional Calama),29,Unidad Educativa Nestor Adriazola (Ex Colegio Nacional Calama),21
+REC-958-9060,Unidad Educativa Nuestra Sra. De Altagracia,3,Unidad Educativa Nuestra Sra. De Altagracia,21
+REC-934-25044,Unidad Educativa Villa De Urkupiña,18,Unidad Educativa Villa De Urkupiña,21
+REC-934-25045,Unidad Educativa Villa Moderna,18,Unidad Educativa Villa Moderna,21

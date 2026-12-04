@@ -67,3 +67,12 @@ export class ReasignarRecintoDto {
   @Min(1)
   destinoId: number;
 }
+
+/** Cantidad de maletas (una por mesa de sufragio) que recibe el recinto. */
+export class CambiarMesasRecintoDto {
+  @Type(() => Number)
+  @IsInt({ message: 'La cantidad de maletas debe ser un número entero' })
+  @Min(0, { message: 'La cantidad de maletas no puede ser negativa' })
+  @Max(200, { message: 'Un recinto no recibe más de 200 maletas' })
+  numMesas: number;
+}

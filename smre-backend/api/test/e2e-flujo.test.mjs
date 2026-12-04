@@ -126,6 +126,29 @@ test('3. mesas por recinto y maletas registradas que se enlazan a cada mesa', as
   assert.equal(prep.mesas_con_maleta, 7, 'cada maleta queda enlazada a una mesa de su recinto');
 });
 
+test('3b. el TED ajusta la cantidad de maletas de un recinto (+1 / −1)', async () => {
+  const ruta = `/recintos/${e.r1.id}/mesas`;
+  // Bajar a 3 dejaría sin mesa a una maleta ya enlazada: se rechaza.
+  const ocupada = await api('PATCH', ruta, { numMesas: 3 });
+  assert.equal(ocupada.status, 409, JSON.stringify(ocupada.datos));
+  assert.equal((await api('PATCH', ruta, { numMesas: -1 })).status, 400);
+  assert.equal((await api('PATCH', ruta, { numMesas: 201 })).status, 400);
+
+  let r = await ok('PATCH', ruta, { numMesas: 6 });
+  assert.equal(r.num_mesas, 6);
+  assert.equal((await ok('GET', `/recintos/${e.r1.id}`)).mesas, 6, 'se crean las mesas nuevas');
+  r = await ok('PATCH', ruta, { numMesas: 5 });
+  assert.equal((await ok('GET', `/recintos/${e.r1.id}`)).mesas, 5, 'se quita la última mesa vacía');
+  await ok('PATCH', ruta, { numMesas: 4 });
+  const d = await ok('GET', `/recintos/${e.r1.id}`);
+  assert.equal(d.num_mesas, 4);
+  assert.equal(d.mesas, 4);
+  const cambios = d.eventos.filter((x) => x.tipo === 'maletas');
+  assert.equal(cambios.length, 3);
+  assert.deepEqual([cambios[0].detalle.anterior, cambios[0].detalle.nuevo], [5, 4]);
+  assert.equal((await ok('GET', '/asignacion/preparacion')).mesas_generadas, 7);
+});
+
 test('4. asignación por cercanía: cada notario recibe las mesas de su zona (3 a 6)', async () => {
   const gen = await ok('POST', '/asignacion/generar', { soloHabilitados: false });
   assert.equal(gen.metricas.notariosAsignados, 2);
@@ -165,6 +188,7 @@ test('5. verificación del recinto desde la app y depuración de otro recinto', 
   await ok('POST', `/recintos/${e.r3.id}/depurar`, { motivo: 'Prueba e2e: el recinto no cumple' });
   const rechazo = await api('POST', '/maletas', { recinto: { codigo: e.r3.codigo, nombre: e.r3.nombre } });
   assert.ok(rechazo.status >= 400 && rechazo.status < 500, `maleta en recinto depurado → ${rechazo.status}`);
+  assert.equal((await api('PATCH', `/recintos/${e.r3.id}/mesas`, { numMesas: 2 })).status, 409, 'ni cambia su cantidad de maletas');
 });
 
 test('6. UGLE registra un vehículo y el modelo completa su capacidad', async () => {
@@ -279,6 +303,12 @@ test('10. con autenticación: sin token 401 y el celular del notario no entra al
     body: '{}',
   });
   assert.equal(escritura.status, 403);
+  const maletas = await fetch(BASE_AUTH + `/recintos/${e.r1.id}/mesas`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ numMesas: 9 }),
+  });
+  assert.equal(maletas.status, 403, 'el notario no cambia la cantidad de maletas');
   const propio = await fetch(BASE_AUTH + '/despliegue/mi-viaje', { headers: { Authorization: `Bearer ${token}` } });
   assert.equal(propio.status, 200, 'su propio viaje sí lo ve');
 });

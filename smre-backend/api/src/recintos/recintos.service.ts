@@ -12,6 +12,7 @@ import { DatabaseService } from '../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { CHECKLIST_RECINTO, CLAVES_CHECKLIST } from './checklist';
 import {
+  CambiarMesasRecintoDto,
   DepurarRecintoDto,
   HabilitarRecintoDto,
   ReasignarRecintoDto,
@@ -441,6 +442,59 @@ export class RecintosService implements OnModuleInit {
           `${detalle.mesas} mesas, ${detalle.notarios} notarios`,
       );
       return { ...detalle, destino: { id: destino.id, codigo: destino.codigo, nombre: destino.nombre } };
+    });
+  }
+
+  /**
+   * Cambia cuántas maletas (una por mesa) recibe el recinto. Al subir se
+   * crean las mesas que falten; al bajar se quitan las últimas, siempre que
+   * no tengan maleta ni notario asignados.
+   */
+  async cambiarMesas(id: number, numMesas: number, actor: string) {
+    return this.enTransaccion(async (c) => {
+      const r = await c.query(
+        `SELECT id, codigo, num_mesas, estado_verificacion FROM recintos
+         WHERE id = $1 AND tipo = 'recinto' FOR UPDATE`,
+        [id],
+      );
+      const recinto = r.rows[0];
+      if (!recinto) throw new NotFoundException(`El recinto ${id} no existe`);
+      if (recinto.estado_verificacion === 'depurado') {
+        throw new ConflictException('El recinto está depurado: reasigne sus maletas a otro recinto');
+      }
+      const anterior: number | null = recinto.num_mesas;
+      if (anterior === numMesas) return this.recinto(id, c);
+
+      const ocupadas = await c.query(
+        `SELECT m.numero FROM mesas m
+         WHERE m.recinto_id = $1 AND m.numero > $2
+           AND (m.maleta_id IS NOT NULL OR m.notario_id IS NOT NULL
+                OR EXISTS (SELECT 1 FROM maletas mt WHERE mt.mesa_id = m.id))
+         ORDER BY m.numero`,
+        [id, numMesas],
+      );
+      if (ocupadas.rowCount) {
+        const nums = ocupadas.rows.map((x) => x.numero).join(', ');
+        throw new ConflictException(
+          `No se puede bajar a ${numMesas}: la mesa ${nums} ya tiene maleta o notario asignado`,
+        );
+      }
+      const quitadas = await c.query('DELETE FROM mesas WHERE recinto_id = $1 AND numero > $2', [id, numMesas]);
+      const creadas = await c.query(
+        `INSERT INTO mesas (recinto_id, numero)
+         SELECT $1, g.n FROM generate_series(1, $2::int) AS g(n)
+         ON CONFLICT (recinto_id, numero) DO NOTHING`,
+        [id, numMesas],
+      );
+      await c.query('UPDATE recintos SET num_mesas = $2, actualizado_en = now() WHERE id = $1', [id, numMesas]);
+      await this.evento(c, id, 'maletas', recinto.estado_verificacion, recinto.estado_verificacion, actor, {
+        anterior,
+        nuevo: numMesas,
+        mesasCreadas: creadas.rowCount ?? 0,
+        mesasQuitadas: quitadas.rowCount ?? 0,
+      });
+      this.log.log(`Recinto ${recinto.codigo}: maletas ${anterior ?? '—'} → ${numMesas} (${actor})`);
+      return this.recinto(id, c);
     });
   }
 

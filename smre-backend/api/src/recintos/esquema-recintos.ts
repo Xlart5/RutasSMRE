@@ -41,7 +41,7 @@ CREATE INDEX IF NOT EXISTS idx_recinto_eventos_recinto
     ON recinto_eventos (recinto_id, creado_en DESC);
 
 COMMENT ON TABLE recinto_eventos IS
-    'Bitácora inmutable: verificacion | habilitado | depurado | rehabilitado | reasignacion_salida | reasignacion_entrada';
+    'Bitácora inmutable: verificacion | habilitado | depurado | rehabilitado | reasignacion_salida | reasignacion_entrada | maletas';
 
 INSERT INTO config_logistica (clave, valor, descripcion) VALUES
     ('verificacion_radio_m', 300, 'Distancia máxima (m) entre el notario y el recinto al verificarlo')
