@@ -43,6 +43,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import smre.cdl.BuildConfig
+import smre.cdl.ui.components.Aviso
+import smre.cdl.ui.components.BotonPrincipal
 import smre.cdl.ui.theme.Gold
 import smre.cdl.ui.theme.Navy
 import smre.cdl.ui.theme.NavyLight
@@ -81,17 +83,15 @@ fun AccesoScreen(vm: CdlViewModel) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "SMRE CDL",
-                    style = MaterialTheme.typography.labelMedium,
+                    "SMRE · Centro de distribución",
+                    style = MaterialTheme.typography.titleMedium,
                     color = Gold,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
                 )
             }
             Spacer(Modifier.height(26.dp))
             Text(
-                "Escaneo del CDL",
-                style = MaterialTheme.typography.displaySmall,
+                "Despacho en CDL",
+                style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
             )
             Spacer(Modifier.height(10.dp))
@@ -131,37 +131,16 @@ fun AccesoScreen(vm: CdlViewModel) {
             )
             Spacer(Modifier.height(18.dp))
 
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (codigo.isBlank() || cargando) Color(0xFFB9C4D6) else Navy)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(enabled = codigo.isNotBlank() && !cargando) {
-                        scope.launch { vm.acceder(codigo, servidor) }
-                    }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (cargando) "Ingresando…" else "Ingresar",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            BotonPrincipal(
+                texto = if (cargando) "Ingresando…" else "Ingresar",
+                onClick = { scope.launch { vm.acceder(codigo, servidor) } },
+                habilitado = codigo.isNotBlank(),
+                cargando = cargando,
+            )
 
             if (error != null) {
                 Spacer(Modifier.height(14.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFFDECEC))
-                        .padding(14.dp),
-                ) {
-                    Text(error.orEmpty(), color = Color(0xFFB91C1C), style = MaterialTheme.typography.bodySmall)
-                }
+                Aviso(error.orEmpty(), tipo = "error")
             }
         }
     }
@@ -185,9 +164,11 @@ private fun Campo(
             keyboardType = teclado,
             imeAction = ImeAction.Next,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = Color.White,
+            focusedContainerColor = Color.White,
             focusedBorderColor = Navy,
             focusedLabelColor = Navy,
             cursorColor = Navy,

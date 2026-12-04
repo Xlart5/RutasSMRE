@@ -3,9 +3,8 @@ package smre.cdl.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,23 +13,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,26 +47,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import smre.cdl.data.prefs.SesionCdl
+import smre.cdl.ui.components.SeccionTitulo
 import smre.cdl.ui.components.formatearHora
 import smre.cdl.ui.maletas.EscanerQr
 import smre.cdl.ui.theme.Gold
 import smre.cdl.ui.theme.Green
+import smre.cdl.ui.theme.GreenSoft
+import smre.cdl.ui.theme.Ink
+import smre.cdl.ui.theme.Ink2
+import smre.cdl.ui.theme.Line
+import smre.cdl.ui.theme.LineStrong
 import smre.cdl.ui.theme.Muted
 import smre.cdl.ui.theme.Navy
-import smre.cdl.ui.theme.NavyLight
 import smre.cdl.ui.theme.Red
+import smre.cdl.ui.theme.RedSoft
 
-/** Pantalla principal del operador: dos fases bien separadas y escáner rápido. */
+/**
+ * Pantalla del operador del CDL. Lo más usado (elegir la fase y escanear)
+ * queda arriba y grande; el resultado se anuncia al lector de pantalla y el
+ * historial queda debajo para revisar sin perder el ritmo.
+ */
 @Composable
 fun EscanearScreen(vm: CdlViewModel, sesion: SesionCdl) {
     val cargando by vm.cargando.collectAsState()
@@ -90,6 +111,12 @@ fun EscanearScreen(vm: CdlViewModel, sesion: SesionCdl) {
         scope.launch { vm.escanear(payload = valor) }
     }
 
+    fun validarManual() {
+        if (codigoManual.isBlank() || cargando) return
+        procesar(codigoManual)
+        codigoManual = ""
+    }
+
     if (escanerAbierto) {
         EscanerQr(
             onCodigo = { valor ->
@@ -103,198 +130,243 @@ fun EscanearScreen(vm: CdlViewModel, sesion: SesionCdl) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Navy, NavyLight, Color(0xFFF4F6FA))))
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()),
     ) {
-        // ------------------------------------------------------------ cabecera
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Gold),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.QrCodeScanner, null, tint = Navy, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("SMRE CDL", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Text(sesion.nombre, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("LÍNEA ${sesion.linea}", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x33FFFFFF))
-                        .clickable { scope.launch { vm.cerrarSesion() } },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.ExitToApp, "Cerrar sesión", tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Circunscripción ${sesion.circunscripcion} · carnet ${sesion.carnet}",
-            color = Color(0xFFB9C6DA),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Spacer(Modifier.height(18.dp))
-
-        // --------------------------------------------------------------- fases
-        Text(
-            "FASE DE TRABAJO",
-            color = Color(0xFFB9C6DA),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ModoCard(
-                titulo = "Registro",
-                detalle = "Armado de maletas",
-                seleccionado = modo == "registro",
-                modifier = Modifier.weight(1f),
-                onClick = { vm.seleccionarModo("registro") },
-            )
-            ModoCard(
-                titulo = "Despacho",
-                detalle = "Salida + en camino",
-                seleccionado = modo == "despacho",
-                modifier = Modifier.weight(1f),
-                onClick = { vm.seleccionarModo("despacho") },
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-
-        // -------------------------------------------------------------- escanear
-        Box(
+        // ------------------------------------------------------- encabezado
+        Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (cargando) Color(0xFFB9C4D6) else Gold)
-                .clickable(enabled = !cargando) { escanerAbierto = true }
-                .padding(vertical = 18.dp),
-            contentAlignment = Alignment.Center,
+                .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                .background(Navy)
+                .statusBarsPadding()
+                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 20.dp),
         ) {
-            if (cargando) {
-                CircularProgressIndicator(color = Navy, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.QrCodeScanner, null, tint = Navy, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Gold),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.QrCodeScanner, null, tint = Navy, modifier = Modifier.size(23.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        if (modo == "registro") "Escanear maleta (registro)" else "Escanear maleta (despacho)",
-                        color = Navy,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
+                        sesion.nombre,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        "Línea ${sesion.linea} · circunscripción ${sesion.circunscripcion}",
+                        color = Color(0xFFB9C6DC),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                IconButton(onClick = { scope.launch { vm.cerrarSesion() } }, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = "Cerrar sesión",
+                        tint = Color.White,
                     )
                 }
             }
-        }
-        Spacer(Modifier.height(12.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(1.dp)
-                    .weight(1f)
-                    .background(Color(0xFFD7DEEA)),
-            )
-            Text("   o escriba el código   ", color = Muted, style = MaterialTheme.typography.labelSmall)
-            Box(
-                Modifier
-                    .size(1.dp)
-                    .weight(1f)
-                    .background(Color(0xFFD7DEEA)),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                CampoLigero("Código de maleta", codigoManual) { codigoManual = it.trim().uppercase() }
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Navy)
-                    .clickable(enabled = codigoManual.isNotBlank() && !cargando) {
-                        procesar(codigoManual)
-                        codigoManual = ""
-                    }
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-            ) {
-                Text("Validar", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        if (error != null) {
-            Spacer(Modifier.height(12.dp))
-            ResultadoCard(
-                titulo = "No se pudo completar",
-                mensaje = error.orEmpty(),
-                exitoso = false,
-                detalle = null,
-            )
-        }
-
-        resultado?.let { r ->
-            Spacer(Modifier.height(12.dp))
-            ResultadoCard(
-                titulo = when (r.tipo) {
-                    "registro" -> "Maleta registrada"
-                    "salida_cdl" -> "Salida del CDL registrada"
-                    "en_camino" -> "Maleta en camino"
-                    "duplicado" -> "Maleta ya registrada"
-                    else -> "Resultado del escaneo"
-                },
-                mensaje = r.mensaje,
-                exitoso = r.exitoso,
-                detalle = buildString {
-                    append(r.codigo)
-                    r.distanciaMetros?.let { append(" · $it m del CDL") }
-                    append(" · ${formatearHora(r.hora)}")
-                },
-            )
-        }
-
-        if (historial.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text("ÚLTIMOS ESCANEOS", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(18.dp))
+            Text("Fase de trabajo", color = Color(0xFFB9C6DC), style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(8.dp))
-            historial.take(10).forEach { item ->
+            Row(
+                Modifier
+                    .padding(end = 8.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x1FFFFFFF))
+                    .padding(4.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                OpcionFase(
+                    titulo = "Registro",
+                    detalle = "Armado de maletas",
+                    seleccionado = modo == "registro",
+                    modifier = Modifier.weight(1f),
+                    onClick = { vm.seleccionarModo("registro") },
+                )
+                OpcionFase(
+                    titulo = "Despacho",
+                    detalle = "Salida y en camino",
+                    seleccionado = modo == "despacho",
+                    modifier = Modifier.weight(1f),
+                    onClick = { vm.seleccionarModo("despacho") },
+                )
+            }
+        }
+
+        Column(Modifier.padding(16.dp)) {
+            // ----------------------------------------------------- escanear
+            Surface(
+                onClick = { escanerAbierto = true },
+                enabled = !cargando,
+                shape = RoundedCornerShape(14.dp),
+                color = if (cargando) Color(0xFFE2E8F0) else Gold,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            ) {
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 7.dp),
+                    Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (item.exitoso) Green else Red),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(item.codigo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(item.mensaje, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
+                    if (cargando) {
+                        CircularProgressIndicator(color = Navy, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Validando…", color = Navy, style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Icon(Icons.Filled.QrCodeScanner, null, tint = Navy, modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            if (modo == "registro") "Escanear para registrar" else "Escanear para despachar",
+                            color = Navy,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                    Text(formatearHora(item.hora), style = MaterialTheme.typography.labelSmall, color = Muted)
                 }
             }
+
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Si el código QR no se lee, escríbalo:",
+                color = Muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = codigoManual,
+                    onValueChange = { codigoManual = it.trim().uppercase() },
+                    label = { Text("Código de maleta") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { validarManual() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy,
+                        unfocusedBorderColor = LineStrong,
+                        focusedLabelColor = Navy,
+                        cursorColor = Navy,
+                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = Color.White,
+                    ),
+                )
+                Spacer(Modifier.width(8.dp))
+                val habilitado = codigoManual.isNotBlank() && !cargando
+                Surface(
+                    onClick = { validarManual() },
+                    enabled = habilitado,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (habilitado) Navy else Color(0xFFE2E8F0),
+                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp),
+                ) {
+                    Box(Modifier.padding(horizontal = 18.dp, vertical = 17.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            "Validar",
+                            color = if (habilitado) Color.White else Muted,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+
+            // ---------------------------------------------------- resultado
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Column {
+                    if (error != null) {
+                        Spacer(Modifier.height(16.dp))
+                        ResultadoCard(
+                            titulo = "No se pudo completar",
+                            mensaje = error.orEmpty(),
+                            exitoso = false,
+                            detalle = null,
+                        )
+                    }
+                    resultado?.let { r ->
+                        Spacer(Modifier.height(16.dp))
+                        ResultadoCard(
+                            titulo = when (r.tipo) {
+                                "registro" -> "Maleta registrada"
+                                "salida_cdl" -> "Salida del CDL registrada"
+                                "en_camino" -> "Maleta en camino"
+                                "duplicado" -> "Esta maleta ya estaba registrada"
+                                else -> "Resultado del escaneo"
+                            },
+                            mensaje = r.mensaje,
+                            exitoso = r.exitoso,
+                            detalle = buildString {
+                                append(r.codigo)
+                                r.distanciaMetros?.let { append(" · a $it m del CDL") }
+                                append(" · ${formatearHora(r.hora)}")
+                            },
+                        )
+                    }
+                }
+            }
+
+            // ---------------------------------------------------- historial
+            if (historial.isEmpty() && resultado == null && error == null) {
+                Spacer(Modifier.height(28.dp))
+                Text(
+                    "Los escaneos de este turno aparecerán aquí, con la hora y el resultado de cada maleta.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+            if (historial.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                SeccionTitulo("Últimos escaneos")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Line),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                        historial.take(10).forEachIndexed { i, item ->
+                            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    if (item.exitoso) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
+                                    contentDescription = if (item.exitoso) "Correcto" else "Con error",
+                                    tint = if (item.exitoso) Green else Red,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.codigo, style = MaterialTheme.typography.titleMedium, color = Ink)
+                                    Text(item.mensaje, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
+                                }
+                                Text(formatearHora(item.hora), style = MaterialTheme.typography.labelMedium, color = Muted)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun ModoCard(
+private fun OpcionFase(
     titulo: String,
     detalle: String,
     seleccionado: Boolean,
@@ -303,52 +375,24 @@ private fun ModoCard(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (seleccionado) Color.White else Color(0x22FFFFFF))
-            .border(
-                if (seleccionado) 2.dp else 1.dp,
-                if (seleccionado) Gold else Color(0x44FFFFFF),
-                RoundedCornerShape(16.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(14.dp),
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (seleccionado) Color.White else Color.Transparent)
+            .selectable(selected = seleccionado, onClick = onClick, role = Role.RadioButton)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(
             titulo,
             style = MaterialTheme.typography.titleMedium,
             color = if (seleccionado) Navy else Color.White,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.SemiBold,
         )
-        Spacer(Modifier.height(4.dp))
         Text(
             detalle,
             style = MaterialTheme.typography.bodySmall,
-            color = if (seleccionado) Muted else Color(0xFFB9C6DA),
+            color = if (seleccionado) Muted else Color(0xFFB9C6DC),
         )
     }
-}
-
-@Composable
-private fun CampoLigero(
-    etiqueta: String,
-    valor: String,
-    onValor: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = valor,
-        onValueChange = onValor,
-        label = { Text(etiqueta) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Navy,
-            focusedLabelColor = Navy,
-            cursorColor = Navy,
-            unfocusedContainerColor = Color.White,
-            focusedContainerColor = Color.White,
-        ),
-    )
 }
 
 @Composable
@@ -358,37 +402,37 @@ private fun ResultadoCard(
     exitoso: Boolean,
     detalle: String?,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .border(1.dp, if (exitoso) Color(0xFFBBE6C8) else Color(0xFFF4C7C7), RoundedCornerShape(16.dp))
-            .padding(16.dp),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, if (exitoso) Color(0xFFBBE6C8) else Color(0xFFF4C7C7)),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (exitoso) Color(0xFFE8F5EC) else Color(0xFFFDECEC)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (exitoso) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
-                    null,
-                    tint = if (exitoso) Green else Red,
-                    modifier = Modifier.size(19.dp),
-                )
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (exitoso) GreenSoft else RedSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (exitoso) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
+                        null,
+                        tint = if (exitoso) Green else Red,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(titulo, style = MaterialTheme.typography.titleMedium, color = Ink, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.width(10.dp))
-            Text(titulo, style = MaterialTheme.typography.titleMedium, color = Navy, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(mensaje, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF334155), textAlign = TextAlign.Start)
-        if (!detalle.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(detalle, style = MaterialTheme.typography.labelSmall, color = Muted)
+            Spacer(Modifier.height(10.dp))
+            Text(mensaje, style = MaterialTheme.typography.bodyMedium, color = Ink2)
+            if (!detalle.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(detalle, style = MaterialTheme.typography.labelMedium, color = Muted)
+            }
         }
     }
 }
