@@ -3,11 +3,13 @@
  *
  * El GPS del celular salta varios metros de un punto a otro: dibujado tal
  * cual, el recorrido zigzaguea aunque el vehículo haya ido por la calle
- * correcta. Si un punto cae a menos de `toleranciaM` de la ruta, se reemplaza
- * por su proyección sobre la ruta, y entre dos puntos ajustados se sigue el
- * trazado de la ruta. Cuando el vehículo se aleja más que eso durante varios
- * puntos seguidos, ese tramo se devuelve aparte como "fuera de ruta" con los
- * puntos reales. Un punto suelto lejos de la ruta se toma como error del GPS.
+ * correcta. Mientras el vehículo está a menos de `toleranciaM` de la ruta, el
+ * recorrido se dibuja exactamente encima de la ruta, desde donde estaba hasta
+ * donde llegó, siguiendo sus calles. Nunca se une con una recta: si el avance
+ * no es creíble (un salto hacia atrás o demasiado lejos), el tramo se corta en
+ * vez de inventar por dónde pasó. Cuando se aleja más que eso durante varios
+ * puntos seguidos, ese tramo se devuelve aparte, con los puntos reales, como
+ * "fuera de ruta". Uno o dos puntos sueltos lejos de la ruta son error del GPS.
  */
 
 export type LatLon = [number, number];
@@ -23,9 +25,9 @@ export type Opciones = {
   minPuntosFuera?: number;
 };
 
-type Proyeccion = { seg: number; t: number; d: number; lat: number; lon: number };
-
 const R = 6_371_000;
+/** Retroceso aparente que se tolera como ruido (no se dibuja hacia atrás). */
+const RETROCESO_M = 40;
 
 export function ajustarARuta(puntos: LatLon[], ruta: LatLon[], op: Opciones = {}): TramoRecorrido[] {
   const tol = op.toleranciaM ?? 50;
@@ -37,74 +39,118 @@ export function ajustarARuta(puntos: LatLon[], ruta: LatLon[], op: Opciones = {}
   const lat0 = (ruta[0][0] * Math.PI) / 180;
   const kx = (Math.PI / 180) * R * Math.cos(lat0);
   const ky = (Math.PI / 180) * R;
-  const xy = (p: LatLon) => [p[1] * kx, p[0] * ky] as const;
   const rx = ruta.map((p) => p[1] * kx);
   const ry = ruta.map((p) => p[0] * ky);
-  // Distancia acumulada a lo largo de la ruta, para comparar avances.
+  // Distancia acumulada a lo largo de la ruta: la "posición" sobre ella.
   const acum = [0];
   for (let i = 1; i < ruta.length; i++) acum.push(acum[i - 1] + Math.hypot(rx[i] - rx[i - 1], ry[i] - ry[i - 1]));
   const nSeg = ruta.length - 1;
 
-  const proyectar = (p: LatLon, desde: number, hasta: number): Proyeccion => {
-    const [px, py] = xy(p);
-    let mejor: Proyeccion = { seg: 0, t: 0, d: Infinity, lat: 0, lon: 0 };
-    for (let i = Math.max(0, desde); i < Math.min(nSeg, hasta); i++) {
+  /** Primer segmento cuyo final está en `prog` o después. */
+  const segEn = (prog: number) => {
+    let lo = 0, hi = nSeg - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (acum[mid + 1] < prog) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const puntoEn = (prog: number): LatLon => {
+    const s = segEn(prog);
+    const l = acum[s + 1] - acum[s];
+    const t = l === 0 ? 0 : Math.max(0, Math.min(1, (prog - acum[s]) / l));
+    return [(ry[s] + t * (ry[s + 1] - ry[s])) / ky, (rx[s] + t * (rx[s + 1] - rx[s])) / kx];
+  };
+
+  type Cand = { prog: number; d: number };
+  /**
+   * Posición sobre la ruta del punto. La ruta puede pasar dos veces por la
+   * misma calle (ida y vuelta): entre las opciones dentro de la tolerancia se
+   * elige la primera que no queda detrás de donde ya iba el vehículo.
+   */
+  const ubicar = (p: LatLon, desde: number | null): Cand => {
+    if (desde != null) {
+      // Primero cerca de donde iba: si ahí está, es la opción más temprana.
+      const ini = segEn(Math.max(0, desde - RETROCESO_M));
+      const c = buscar(p, desde, ini, Math.min(nSeg, ini + 400));
+      if (c.d <= tol && c.prog >= desde - RETROCESO_M) return c;
+    }
+    return buscar(p, desde, 0, nSeg);
+  };
+  const buscar = (p: LatLon, desde: number | null, i0: number, i1: number): Cand => {
+    const px = p[1] * kx, py = p[0] * ky;
+    let cercano: Cand = { prog: 0, d: Infinity };
+    let adelante: Cand | null = null;
+    let atras: Cand | null = null;
+    const minimo = desde == null ? -Infinity : desde - RETROCESO_M;
+    for (let i = i0; i < i1; i++) {
       const ax = rx[i], ay = ry[i];
       const dx = rx[i + 1] - ax, dy = ry[i + 1] - ay;
       const l2 = dx * dx + dy * dy;
       const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
-      const qx = ax + t * dx, qy = ay + t * dy;
-      const d = Math.hypot(px - qx, py - qy);
-      if (d < mejor.d) mejor = { seg: i, t, d, lat: qy / ky, lon: qx / kx };
+      const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      const prog = acum[i] + t * (acum[i + 1] - acum[i]);
+      if (d < cercano.d) cercano = { prog, d };
+      if (d > tol) continue;
+      if (prog >= minimo) {
+        // La más temprana hacia adelante; en el mismo tramo de calle, la más cercana.
+        if (!adelante || prog < adelante.prog - tol || (Math.abs(prog - adelante.prog) <= tol && d < adelante.d)) adelante = { prog, d };
+      } else if (!atras || prog > atras.prog) {
+        atras = { prog, d };
+      }
     }
-    return mejor;
+    return adelante ?? atras ?? cercano;
   };
-  const avance = (q: Proyeccion) => acum[q.seg] + q.t * (acum[q.seg + 1] - acum[q.seg]);
 
-  // 1) Clasificar cada punto: sobre la ruta (con su proyección) o fuera.
-  type Clase = { p: LatLon; q: Proyeccion; en: boolean };
+  // 1) Ubicar cada punto sobre la ruta.
+  type Clase = { p: LatLon; c: Cand; en: boolean };
   const clases: Clase[] = [];
-  let ultimoSeg = 0;
+  let posicion: number | null = null;
   for (const p of puntos) {
-    // Primero cerca de donde iba (la ruta puede pasar dos veces por la misma calle).
-    let q = proyectar(p, ultimoSeg - 30, ultimoSeg + 400);
-    if (q.d > tol) {
-      const todo = proyectar(p, 0, nSeg);
-      if (todo.d <= tol || todo.d < q.d) q = todo;
-    }
-    const en = q.d <= tol;
-    if (en) ultimoSeg = q.seg;
-    clases.push({ p, q, en });
+    const c = ubicar(p, posicion);
+    const en = c.d <= tol;
+    if (en) posicion = posicion == null ? c.prog : Math.max(posicion, c.prog);
+    clases.push({ p, c, en });
   }
 
-  // 2) Armar los tramos. Un grupo corto de puntos fuera es ruido del GPS.
+  // 2) Armar los tramos.
   const tramos: TramoRecorrido[] = [];
   let actual: LatLon[] = [];
-  let previo: Proyeccion | null = null;
+  let hasta: number | null = null; // hasta dónde llega el tramo actual sobre la ruta
+  let ultimoReal: LatLon | null = null; // punto real que dio esa posición
 
   const cerrarRuta = () => {
     if (actual.length >= 2) tramos.push({ tipo: 'ruta', puntos: actual });
     actual = [];
+    hasta = null;
   };
 
   let i = 0;
   while (i < clases.length) {
     const c = clases[i];
     if (c.en) {
-      if (previo) {
-        const a = avance(previo);
-        const b = avance(c.q);
-        const recto = Math.hypot(
-          (c.q.lon - previo.lon) * kx,
-          (c.q.lat - previo.lat) * ky,
-        );
-        // Avanza por la ruta: se siguen sus vértices entre las dos proyecciones.
-        if (b >= a && b - a <= Math.max(3 * recto, recto + 300)) {
-          for (let k = previo.seg + 1; k <= c.q.seg; k++) actual.push(ruta[k]);
+      const b = c.c.prog;
+      if (hasta == null) {
+        actual = [puntoEn(b)];
+        hasta = b;
+        ultimoReal = c.p;
+      } else if (b > hasta) {
+        // Avance creíble: lo recorrido por la ruta no puede ser mucho más que
+        // la distancia real entre los dos puntos del GPS.
+        const recto = Math.hypot((c.p[1] - ultimoReal![1]) * kx, (c.p[0] - ultimoReal![0]) * ky);
+        if (b - hasta <= Math.max(2 * recto, recto + 2 * tol + 100)) {
+          for (let k = segEn(hasta) + 1; k <= nSeg && acum[k] < b; k++) if (acum[k] > hasta) actual.push(ruta[k]);
+          actual.push(puntoEn(b));
+        } else {
+          // No se sabe por dónde fue: se corta en vez de inventarlo.
+          cerrarRuta();
+          actual = [puntoEn(b)];
         }
+        hasta = b;
+        ultimoReal = c.p;
       }
-      actual.push([c.q.lat, c.q.lon]);
-      previo = c.q;
+      // b <= hasta: ruido hacia atrás o detenido, no se dibuja nada.
       i++;
       continue;
     }
@@ -112,22 +158,15 @@ export function ajustarARuta(puntos: LatLon[], ruta: LatLon[], op: Opciones = {}
     let j = i;
     while (j < clases.length && !clases[j].en) j++;
     const racha = clases.slice(i, j);
-    const alFinal = j === clases.length;
     if (racha.length >= minFuera) {
-      const inicio: LatLon | null = previo ? [previo.lat, previo.lon] : null;
+      const inicio = hasta != null ? puntoEn(hasta) : null;
       cerrarRuta();
-      const fin = !alFinal ? clases[j].q : null;
+      const fin = j < clases.length ? puntoEn(clases[j].c.prog) : null;
       tramos.push({
         tipo: 'fuera',
-        puntos: [
-          ...(inicio ? [inicio] : []),
-          ...racha.map((x) => x.p),
-          ...(fin ? [[fin.lat, fin.lon] as LatLon] : []),
-        ],
-        maxDistanciaM: Math.round(Math.max(...racha.map((x) => x.q.d))),
+        puntos: [...(inicio ? [inicio] : []), ...racha.map((x) => x.p), ...(fin ? [fin] : [])],
+        maxDistanciaM: Math.round(Math.max(...racha.map((x) => x.c.d))),
       });
-      // El tramo sobre la ruta se retoma donde vuelve a ella.
-      previo = null;
     }
     i = j;
   }

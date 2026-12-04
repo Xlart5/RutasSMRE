@@ -343,8 +343,8 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     for (const t of tramos) {
       if (t.puntos.length < 2) continue;
       if (t.tipo === 'ruta') {
-        L.polyline(t.puntos, { pane: 'recorridoPane', color: capa.color, weight: 12, opacity: 0.16, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
-        L.polyline(t.puntos, { pane: 'recorridoPane', color: capa.color, weight: 4, opacity: 0.92, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
+        // Encima de la ruta, sólida: es lo que el vehículo ya recorrió de ella.
+        L.polyline(t.puntos, { pane: 'recorridoPane', color: capa.color, weight: 5, opacity: 1, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
       } else {
         L.polyline(t.puntos, { pane: 'recorridoPane', color: '#dc2626', weight: 12, opacity: 0.18, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
         L.polyline(t.puntos, { pane: 'recorridoPane', color: '#dc2626', weight: 4, opacity: 0.95, dashArray: '8 6', lineJoin: 'round', lineCap: 'round' })
