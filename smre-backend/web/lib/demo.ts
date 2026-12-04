@@ -35,7 +35,34 @@ type Bus = {
   maletas: number;
 };
 
-type Escenario = { cdl: { nombre: string; lat: number; lon: number }; buses: Bus[]; origen: string };
+type NotarioDemo = {
+  id: string;
+  nombres: string;
+  apellidos: string;
+  ci: string;
+  telefono: string;
+  bus: Bus;
+  parada: Parada;
+  /** Fracción del viaje en que el vehículo llega a su recinto. */
+  frac: number;
+  domicilio: LatLon;
+  mesas: number[];
+};
+
+type MaletaDemo = { id: string; codigo: string; mesa: number; notario: NotarioDemo };
+
+type Chofer = { nombre: string; ci: string; telefono: string; licencia: string };
+
+type Base = { cdl: { nombre: string; lat: number; lon: number }; buses: Bus[]; origen: string };
+
+type Escenario = {
+  cdl: { nombre: string; lat: number; lon: number };
+  buses: Bus[];
+  origen: string;
+  notarios: NotarioDemo[];
+  maletas: MaletaDemo[];
+  choferes: Map<string, Chofer>;
+};
 
 const CLAVE = 'smre_demo';
 const CLAVE_INICIO = 'smre_demo_inicio';
@@ -235,7 +262,7 @@ function armarBus(
 }
 
 /** Despliegue de prueba alrededor del CDL de Cochabamba (sin datos del servidor). */
-function escenarioSintetico(): Escenario {
+function escenarioSintetico(): Base {
   const cdl = { nombre: 'CDL Cochabamba (demo)', lat: -17.3935, lon: -66.157 };
   const zonas = [
     { circunscripcion: 25, provincia: 'Cercado', municipio: 'Cochabamba' },
@@ -285,7 +312,7 @@ async function json(real: FetchReal, path: string): Promise<any> {
 }
 
 /** Rutas de la última generación de rutas (todos los vehículos de un CDL). */
-async function desdeRuteo(real: FetchReal): Promise<Escenario | null> {
+async function desdeRuteo(real: FetchReal): Promise<Base | null> {
   const lotes = await json(real, '/ruteo/lotes');
   if (!Array.isArray(lotes)) return null;
   for (const l of lotes.slice(0, 4)) {
@@ -308,7 +335,7 @@ async function desdeRuteo(real: FetchReal): Promise<Escenario | null> {
 }
 
 /** Rutas activas del despliegue (si no hay generación de rutas). */
-async function desdeRutasActivas(real: FetchReal): Promise<Escenario | null> {
+async function desdeRutasActivas(real: FetchReal): Promise<Base | null> {
   const d = await json(real, '/despliegue/rutas-mapa?todas=1');
   const rutas = Array.isArray(d?.rutas) ? d.rutas : [];
   const zonas = new Map<string, any>();
@@ -330,9 +357,68 @@ let escenario: Promise<Escenario> | null = null;
 
 function obtenerEscenario(real: FetchReal): Promise<Escenario> {
   if (!escenario) {
-    escenario = (async () => (await desdeRuteo(real)) ?? (await desdeRutasActivas(real)) ?? escenarioSintetico())();
+    escenario = (async () => poblar((await desdeRuteo(real)) ?? (await desdeRutasActivas(real)) ?? escenarioSintetico()))();
   }
   return escenario;
+}
+
+/**
+ * Personas y maletas de prueba: 1–2 notarios por recinto de cada ruta (el
+ * primero de cada vehículo lleva el celular que se ve en el mapa), 2–5
+ * maletas por notario y un chofer por vehículo.
+ */
+function poblar(e: Base): Escenario {
+  const notarios: NotarioDemo[] = [];
+  const maletas: MaletaDemo[] = [];
+  const choferes = new Map<string, Chofer>();
+  let mesa = 1;
+  let nNot = 0;
+  e.buses.forEach((b, i) => {
+    const r = azar(i * 31337 + 101);
+    const total = b.acum[b.acum.length - 1] || 1;
+    const nombre = () => NOMBRES[Math.floor(r() * NOMBRES.length)];
+    const apellido = () => APELLIDOS[Math.floor(r() * APELLIDOS.length)];
+    choferes.set(b.id, {
+      nombre: `${nombre()} ${apellido()} ${apellido()}`,
+      ci: String(2_000_000 + Math.floor(r() * 7_000_000)),
+      telefono: `7${Math.floor(1_000_000 + r() * 8_999_999)}`,
+      licencia: `B-${Math.floor(100_000 + r() * 899_999)}`,
+    });
+    let cuenta = 0;
+    b.paradas.forEach((p, k) => {
+      const cuantos = k === 0 || r() < 0.5 ? (r() < 0.5 ? 2 : 1) : 1;
+      for (let c = 0; c < cuantos; c++) {
+        const primero = cuenta === 0;
+        const [nom, ape] = primero ? [b.notario.split(' ')[0], b.notario.split(' ').slice(1).join(' ')] : [nombre(), `${apellido()} ${apellido()}`];
+        const n: NotarioDemo = {
+          id: primero ? b.id : `de200000-0000-4000-8000-${String(++nNot).padStart(12, '0')}`,
+          nombres: nom,
+          apellidos: ape,
+          ci: primero ? b.ci : String(3_000_000 + Math.floor(r() * 6_000_000)),
+          telefono: `6${Math.floor(1_000_000 + r() * 8_999_999)}`,
+          bus: b,
+          parada: p,
+          frac: (b.acum[p.idx] ?? total) / total,
+          domicilio: [p.lat + (r() - 0.5) * 0.02, p.lon + (r() - 0.5) * 0.02],
+          mesas: [],
+        };
+        const cuantas = 2 + Math.floor(r() * 4);
+        for (let m = 0; m < cuantas; m++) {
+          n.mesas.push(mesa);
+          maletas.push({
+            id: `de300000-0000-4000-8000-${String(maletas.length + 1).padStart(12, '0')}`,
+            codigo: `SMRE-MAL-DEMO-${String(maletas.length + 1).padStart(4, '0')}`,
+            mesa: mesa++,
+            notario: n,
+          });
+        }
+        notarios.push(n);
+        cuenta++;
+      }
+    });
+    b.maletas = maletas.filter((m) => m.notario.bus === b).length;
+  });
+  return { ...e, notarios, maletas, choferes };
 }
 
 // ------------------------------------------------------------ simulación
@@ -400,7 +486,7 @@ export async function puntosDemo(real: FetchReal): Promise<{ puntos: PuntoDemo[]
   return { puntos, estado: { total: e.buses.length, enCdl, enCamino: e.buses.length - enCdl - llegaron, llegaron, origen: e.origen } };
 }
 
-function rutaMapa(b: Bus) {
+function rutaMapa(b: Bus, e: Escenario) {
   return {
     id: b.rutaId,
     codigo: `R-${b.placa}`,
@@ -409,7 +495,9 @@ function rutaMapa(b: Bus) {
     vehiculo: b.vehiculo,
     geometria: b.via,
     paradas: b.paradas.map((p) => ({ orden: p.orden, nombre: p.nombre, codigo: `D-${p.orden}`, latitud: p.lat, longitud: p.lon, municipio: b.municipio })),
-    notarios: [{ choferId: b.id, nombre: b.notario, recinto: b.paradas[b.paradas.length - 1].nombre }],
+    notarios: e.notarios
+      .filter((n) => n.bus === b)
+      .map((n) => ({ choferId: n.id, nombre: `${n.nombres} ${n.apellidos}`, recinto: n.parada.nombre })),
   };
 }
 
@@ -458,70 +546,271 @@ function alertas(e: Escenario, t: number) {
 
 function posiciones(e: Escenario, t: number) {
   const al = alertas(e, t).filter((a) => a.estado === 'abierta');
-  const notarios = e.buses.map((b) => {
+  const maletasDe = (n: NotarioDemo) => e.maletas.filter((m) => m.notario === n).length;
+  const notarios = e.notarios.map((n) => {
+    const b = n.bus;
     const a = avance(b, t);
-    const { p } = enDistancia(b, a * b.acum[b.acum.length - 1]);
-    const alertasBus = al.filter((x) => x.chofer_id === b.id);
+    // Cada notario va en el vehículo hasta su recinto y ahí se queda.
+    const { p } = enDistancia(b, Math.min(a, n.frac) * b.acum[b.acum.length - 1]);
+    const enViaje = a > 0 && a < n.frac;
+    const alertasN = al.filter((x) => x.chofer_id === n.id);
+    const m = maletasDe(n);
     return {
-      choferId: b.id,
-      notarioId: b.id,
-      nombre: b.notario,
-      ci: b.ci,
-      estado: a >= 1 ? 'en_recinto' : a > 0 ? 'en_viaje' : 'asignado',
+      choferId: n.id,
+      notarioId: n.id,
+      nombre: `${n.nombres} ${n.apellidos}`,
+      ci: n.ci,
+      estado: a >= n.frac ? 'en_recinto' : a > 0 ? 'en_viaje' : 'asignado',
       provincia: b.provincia,
       circunscripcion: b.circunscripcion,
-      recinto: b.paradas[b.paradas.length - 1].nombre,
+      recinto: n.parada.nombre,
       rutaId: b.rutaId,
       placa: b.placa,
       vehiculo: b.vehiculo,
       lat: p[0],
       lon: p[1],
-      velocidadKmh: a > 0 && a < 1 ? velocidad(b, Math.floor(t / PASO_MS)) : 0,
-      bateria: b.bateria,
+      velocidadKmh: enViaje ? velocidad(b, Math.floor(t / PASO_MS)) : 0,
+      bateria: n.id === b.id ? b.bateria : 40 + ((n.ci.charCodeAt(3) * 7) % 55),
       ts: new Date(t).toISOString(),
-      maletas: b.maletas,
-      maletasEnCamino: a > 0 && a < 1 ? b.maletas : 0,
-      enViaje: a > 0 && a < 1,
-      sinSenal: alertasBus.some((x) => x.tipo === 'sin_conexion'),
+      maletas: m,
+      maletasEnCamino: enViaje ? m : 0,
+      enViaje,
+      sinSenal: alertasN.some((x) => x.tipo === 'sin_conexion'),
       separado: false,
-      fueraDeRuta: alertasBus.some((x) => x.tipo === 'fuera_de_ruta'),
+      fueraDeRuta: alertasN.some((x) => x.tipo === 'fuera_de_ruta'),
       distanciaGrupoKm: 0,
-      distanciaRutaKm: alertasBus.some((x) => x.tipo === 'fuera_de_ruta') ? 0.14 : 0,
+      distanciaRutaKm: alertasN.some((x) => x.tipo === 'fuera_de_ruta') ? 0.14 : 0,
     };
   });
-  const enViaje = notarios.filter((n) => n.enViaje).length;
-  const maletas: Record<string, number> = { en_custodia: 0, en_camino: 0, en_recinto: 0 };
-  notarios.forEach((n, i) => {
-    const m = e.buses[i].maletas;
-    if (n.estado === 'asignado') maletas.en_custodia += m;
-    else if (n.enViaje) maletas.en_camino += m;
-    else maletas.en_recinto += m;
-  });
+  const maletas: Record<string, number> = {};
+  for (const m of e.maletas) {
+    const est = estadoMaleta(m, t);
+    maletas[est] = (maletas[est] ?? 0) + 1;
+  }
   return {
     umbrales: { separacionKm: 0.3, fueraDeRutaKm: 0.1, sinSenalMin: 5 },
     resumen: {
       conPosicion: notarios.length,
-      enViaje,
+      enViaje: notarios.filter((n) => n.enViaje).length,
       sinSenal: notarios.filter((n) => n.sinSenal).length,
       separados: 0,
       fueraDeRuta: notarios.filter((n) => n.fueraDeRuta).length,
-      vehiculosEnRuta: enViaje,
+      vehiculosEnRuta: e.buses.filter((b) => avance(b, t) > 0 && avance(b, t) < 1).length,
       maletas,
     },
     notarios,
-    vehiculos: notarios.map((n) => ({
-      rutaId: n.rutaId,
-      placa: n.placa,
-      vehiculo: n.vehiculo,
-      lat: n.lat,
-      lon: n.lon,
-      notarios: 1,
-      maletas: n.maletas,
-      velocidadKmh: n.velocidadKmh,
-      alertas: al.filter((x) => x.chofer_id === n.choferId).length,
-    })),
+    vehiculos: e.buses.map((b) => {
+      const a = avance(b, t);
+      const { p } = enDistancia(b, a * b.acum[b.acum.length - 1]);
+      const abordo = e.notarios.filter((n) => n.bus === b && a < n.frac);
+      return {
+        rutaId: b.rutaId,
+        placa: b.placa,
+        vehiculo: b.vehiculo,
+        lat: p[0],
+        lon: p[1],
+        notarios: abordo.length,
+        maletas: abordo.reduce((s, n) => s + maletasDe(n), 0),
+        velocidadKmh: a > 0 && a < 1 ? velocidad(b, Math.floor(t / PASO_MS)) : 0,
+        alertas: al.filter((x) => x.chofer_id === b.id).length,
+      };
+    }),
   };
 }
+
+// ------------------------------------------------- notarios, maletas, vehículos
+
+/** Instante en que el vehículo llega a la fracción `frac` de su viaje. */
+function momentoEn(b: Bus, frac: number): number {
+  let lo = inicio() + b.retraso;
+  let hi = lo + b.duracion;
+  for (let k = 0; k < 30; k++) {
+    const m = (lo + hi) / 2;
+    if (avance(b, m) >= frac) hi = m;
+    else lo = m;
+  }
+  return hi;
+}
+
+function estadoMaleta(m: MaletaDemo, t: number): string {
+  const a = avance(m.notario.bus, t);
+  if (a <= 0) return 'en_custodia';
+  return a < m.notario.frac ? 'en_camino' : 'en_recinto';
+}
+
+const ETIQUETA_MALETA: Record<string, string> = {
+  en_custodia: 'En custodia',
+  en_camino: 'En camino / bus',
+  en_recinto: 'En recinto',
+};
+const SIGUIENTE: Record<string, [string, string]> = {
+  en_custodia: ['en_camino', 'En camino / en bus'],
+  en_camino: ['llegada_recinto', 'Llegada al recinto electoral'],
+  en_recinto: ['salida_recinto', 'Salida del recinto'],
+};
+
+function eventosMaleta(e: Escenario, m: MaletaDemo, t: number) {
+  const b = m.notario.bus;
+  const ini = inicio();
+  const salida = ini + b.retraso;
+  const nombre = `${m.notario.nombres} ${m.notario.apellidos}`;
+  const ev = (k: number, tipo: string, ts: number, ant: string | null, nue: string, lat: number, lon: number, obs: string | null = null) => ({
+    id: `${m.id}-${k}`,
+    tipo,
+    estado_anterior: ant,
+    estado_nuevo: nue,
+    latitud: lat,
+    longitud: lon,
+    actor: nombre,
+    tiene_foto: false,
+    observaciones: obs,
+    metadata: { demo: true },
+    creado_en: new Date(ts).toISOString(),
+  });
+  const lista = [
+    ev(1, 'registro', ini - 2 * 3600_000, null, 'registrada', e.cdl.lat, e.cdl.lon, `Mesa ${m.mesa}`),
+    ev(2, 'salida_cdl', ini - 20 * 60_000, 'registrada', 'en_custodia', e.cdl.lat, e.cdl.lon),
+  ];
+  if (t >= salida) lista.push(ev(3, 'en_camino', salida, 'en_custodia', 'en_camino', e.cdl.lat, e.cdl.lon, `Vehículo ${b.placa}`));
+  const llegada = momentoEn(b, m.notario.frac);
+  if (avance(b, t) >= m.notario.frac) lista.push(ev(4, 'llegada_recinto', llegada, 'en_camino', 'en_recinto', m.notario.parada.lat, m.notario.parada.lon));
+  return lista;
+}
+
+function maletaJson(e: Escenario, m: MaletaDemo, t: number, detalle = false) {
+  const n = m.notario;
+  const estado = estadoMaleta(m, t);
+  const eventos = eventosMaleta(e, m, t);
+  const ultimo = eventos[eventos.length - 1];
+  const [sig, sigEt] = SIGUIENTE[estado] ?? [null, null];
+  return {
+    id: m.id,
+    codigo_qr: m.codigo,
+    estado,
+    estado_etiqueta: ETIQUETA_MALETA[estado] ?? estado,
+    descripcion: `Mesa ${m.mesa}`,
+    ruta_id: n.bus.rutaId,
+    chofer_id: n.id,
+    creada_por: 'demo',
+    creada_en: eventos[0].creado_en,
+    actualizada_en: ultimo.creado_en,
+    transporte: n.bus.placa,
+    tiene_acta_entrega: estado === 'en_recinto',
+    tiene_acta_recojo: false,
+    recinto_id: null,
+    recinto_codigo: `D-${n.parada.orden}`,
+    recinto_nombre: n.parada.nombre,
+    recinto_direccion: n.bus.municipio,
+    recinto_latitud: n.parada.lat,
+    recinto_longitud: n.parada.lon,
+    cdl_id: null,
+    cdl_codigo: 'CDL',
+    cdl_nombre: e.cdl.nombre,
+    total_eventos: eventos.length,
+    ultimo_evento: ultimo.tipo,
+    ...(detalle
+      ? {
+          qrPayload: m.codigo,
+          siguienteEvento: sig,
+          siguienteEtiqueta: sigEt,
+          lugarRequerido: sig === 'llegada_recinto' ? 'recinto' : null,
+          requiereRecinto: sig === 'llegada_recinto',
+          radioMetros: 150,
+          eventos: [...eventos].reverse(),
+        }
+      : {}),
+  };
+}
+
+function notarioJson(n: NotarioDemo, t: number) {
+  const a = avance(n.bus, t);
+  return {
+    id: n.id,
+    ci: n.ci,
+    nombres: n.nombres,
+    apellidos: n.apellidos,
+    telefono: n.telefono,
+    correo: null,
+    domicilio_direccion: `Calle de prueba ${n.mesas[0]}, ${n.bus.municipio ?? 'Cochabamba'}`,
+    domicilio_lat: n.domicilio[0],
+    domicilio_lon: n.domicilio[1],
+    provincia: n.bus.provincia,
+    municipio: n.bus.municipio,
+    circunscripcion: n.bus.circunscripcion,
+    recinto_id: null,
+    recinto_codigo: `D-${n.parada.orden}`,
+    recinto_nombre: n.parada.nombre,
+    app_vinculada: true,
+    estado: a > 0 ? 'activo' : 'asignado',
+    observaciones: `Mesas ${n.mesas.join(', ')} · vehículo ${n.bus.placa}`,
+  };
+}
+
+const MODELO: Record<string, { tipo: string; marca: string; modelo: string; asientos: number; maletas: number; volumen: number }> = {
+  'Minibús Toyota Hiace': { tipo: 'minibus', marca: 'Toyota', modelo: 'Hiace', asientos: 14, maletas: 12, volumen: 900 },
+  'Bus Nissan Civilian': { tipo: 'bus', marca: 'Nissan', modelo: 'Civilian', asientos: 26, maletas: 30, volumen: 2200 },
+  'Vagoneta Toyota Land Cruiser': { tipo: 'vagoneta', marca: 'Toyota', modelo: 'Land Cruiser', asientos: 7, maletas: 6, volumen: 500 },
+  'Minibús Hyundai H1': { tipo: 'minibus', marca: 'Hyundai', modelo: 'H1', asientos: 11, maletas: 10, volumen: 800 },
+  'Camioneta Toyota Hilux': { tipo: 'camioneta', marca: 'Toyota', modelo: 'Hilux', asientos: 5, maletas: 15, volumen: 1100 },
+};
+
+function vehiculoJson(e: Escenario, b: Bus, t: number) {
+  const md = MODELO[b.vehiculo];
+  const ch = e.choferes.get(b.id)!;
+  const a = avance(b, t);
+  return {
+    id: b.rutaId,
+    placa: b.placa,
+    modelo_id: null,
+    tipo: md.tipo,
+    marca: md.marca,
+    modelo: md.modelo,
+    anio: 2010 + (b.placa.charCodeAt(1) % 14),
+    color: ['Blanco', 'Plata', 'Azul', 'Rojo'][b.placa.charCodeAt(2) % 4],
+    propietario: 'Cooperativa de prueba',
+    chofer_nombre: ch.nombre,
+    chofer_ci: ch.ci,
+    chofer_telefono: ch.telefono,
+    chofer_licencia: ch.licencia,
+    asientos: md.asientos,
+    volumen_carga_l: md.volumen,
+    carga_max_kg: null,
+    carga_largo_cm: null,
+    carga_ancho_cm: null,
+    carga_alto_cm: null,
+    capacidad_maletas: md.maletas,
+    estado: a > 0 ? 'en_ruta' : 'asignado',
+    cdl_id: null,
+    cdl_nombre: e.cdl.nombre,
+    observaciones: `Ruta R-${b.placa}`,
+    modelo_verificado: true,
+    capacidad: { maletas: md.maletas, porVolumen: md.maletas, porPeso: null, cabeMaleta: true, manual: false },
+  };
+}
+
+/** Imagen de prueba en lugar del QR real. */
+function qrDemo(codigo: string): Response {
+  const celdas: string[] = [];
+  let h = 0;
+  for (const c of codigo) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const r = azar(h);
+  for (let y = 0; y < 21; y++)
+    for (let x = 0; x < 21; x++) {
+      const marco = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+      const lleno = marco ? (x % 6 === 0 || y % 6 === 0 || (x % 7 >= 2 && x % 7 <= 4 && y % 7 >= 2 && y % 7 <= 4)) && !(x === 20 || y === 20) : r() < 0.5;
+      if (lleno) celdas.push(`<rect x="${x + 2}" y="${y + 2}" width="1" height="1"/>`);
+    }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 29" width="250" height="290"><rect width="25" height="29" fill="#fff"/><g fill="#0f172a">${celdas.join('')}</g><text x="12.5" y="27" font-size="1.6" text-anchor="middle" font-family="sans-serif" fill="#b45309">DEMO · ${codigo}</text></svg>`;
+  return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml' } });
+}
+
+function paginar<T>(lista: T[], q: URLSearchParams) {
+  const limite = Math.max(1, Number(q.get('limit')) || 50);
+  const pagina = Math.max(1, Number(q.get('page')) || 1);
+  return { items: lista.slice((pagina - 1) * limite, pagina * limite), total: lista.length, page: pagina, limit: limite };
+}
+
+const sinAcentos = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function cronologia(e: Escenario, b: Bus, t: number, fecha: string) {
   const pts = puntosBus(b, t);
@@ -577,8 +866,9 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
   const [ruta, qs] = path.split('?');
   const q = new URLSearchParams(qs || '');
 
-  // El perfil es el del usuario real (nombre y permisos en el menú).
-  if (ruta === '/auth/perfil') return real(path);
+  // El perfil es el del usuario real (nombre y permisos en el menú), y los
+  // catálogos públicos (CDL, recintos, modelos de vehículo) también son reales.
+  if (metodo === 'GET' && ['/auth/perfil', '/maletas/cdl', '/maletas/recintos', '/ugle/modelos'].includes(ruta)) return real(path);
 
   const cierre = ruta.match(/^\/alertas\/([^/]+)\/cerrar$/);
   if (cierre) {
@@ -613,7 +903,7 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
             (!prov || b.provincia === prov) &&
             (!mun || b.municipio === mun),
         );
-    return responder({ zonas: Array.from(zonas.values()), rutas: rutas.map(rutaMapa) });
+    return responder({ zonas: Array.from(zonas.values()), rutas: rutas.map((b) => rutaMapa(b, e)) });
   }
 
   if (ruta === '/alertas') {
@@ -636,6 +926,110 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
   }
 
   if (ruta === '/despliegue/posiciones') return responder(posiciones(e, t));
+
+  // ---------------------------------------------------------- notarios
+  if (ruta === '/notarios') {
+    const texto = sinAcentos(q.get('q') || '');
+    const prov = q.get('provincia');
+    const est = q.get('estado');
+    const conApp = q.get('conApp');
+    const lista = e.notarios
+      .map((n) => notarioJson(n, t))
+      .filter(
+        (n) =>
+          (!texto || sinAcentos(`${n.nombres} ${n.apellidos} ${n.ci} ${n.recinto_nombre}`).includes(texto)) &&
+          (!prov || n.provincia === prov) &&
+          (!est || n.estado === est) &&
+          (conApp !== 'false') &&
+          q.get('sinDomicilio') !== 'true',
+      );
+    return responder(paginar(lista, q));
+  }
+  if (ruta === '/notarios/resumen') {
+    return responder({ total: e.notarios.length, con_app: e.notarios.length, sin_domicilio: 0, con_recinto: e.notarios.length, baja: 0 });
+  }
+  if (ruta === '/notarios/mapa') {
+    return responder(
+      e.notarios.map((n) => ({
+        id: n.id,
+        nombre: `${n.nombres} ${n.apellidos}`,
+        ci: n.ci,
+        lat: n.domicilio[0],
+        lon: n.domicilio[1],
+        estado: notarioJson(n, t).estado,
+        municipio: n.bus.municipio,
+      })),
+    );
+  }
+  const not = ruta.match(/^\/notarios\/([^/]+)$/);
+  if (not) {
+    const n = e.notarios.find((x) => x.id === not[1]);
+    return n ? responder(notarioJson(n, t)) : responder({ message: 'Notario no encontrado en la demo.' }, 404);
+  }
+
+  // ----------------------------------------------------------- maletas
+  if (ruta === '/maletas') {
+    const est = q.get('estado');
+    const texto = sinAcentos(q.get('q') || '');
+    return responder(
+      e.maletas
+        .map((m) => maletaJson(e, m, t))
+        .filter(
+          (m) =>
+            (!est || m.estado === est) &&
+            (!texto || sinAcentos(`${m.codigo_qr} ${m.descripcion} ${m.recinto_nombre} ${m.transporte}`).includes(texto)),
+        ),
+    );
+  }
+  if (ruta === '/maletas/estadisticas') {
+    const c = (x: string) => e.maletas.filter((m) => estadoMaleta(m, t) === x).length;
+    return responder({
+      total: e.maletas.length,
+      registradas: 0,
+      en_custodia: c('en_custodia'),
+      en_camino: c('en_camino'),
+      en_recinto: c('en_recinto'),
+      en_retorno: 0,
+      en_cdl: 0,
+      con_destino: e.maletas.length,
+      eventos_hoy: e.maletas.reduce((s, m) => s + eventosMaleta(e, m, t).length, 0),
+    });
+  }
+  const mq = ruta.match(/^\/maletas\/([^/]+)(\/qr)?$/);
+  if (mq) {
+    const m = e.maletas.find((x) => x.codigo === decodeURIComponent(mq[1]));
+    if (!m) return responder({ message: 'Maleta no encontrada en la demo.' }, 404);
+    return mq[2] ? qrDemo(m.codigo) : responder(maletaJson(e, m, t, true));
+  }
+
+  // -------------------------------------------------------- vehículos
+  if (ruta === '/ugle/vehiculos') {
+    const texto = sinAcentos(q.get('q') || '');
+    const tipo = q.get('tipo');
+    const est = q.get('estado');
+    const lista = e.buses
+      .map((b) => vehiculoJson(e, b, t))
+      .filter(
+        (v) =>
+          (!texto || sinAcentos(`${v.placa} ${v.marca} ${v.modelo} ${v.chofer_nombre}`).includes(texto)) &&
+          (!tipo || v.tipo === tipo) &&
+          (!est || v.estado === est),
+      );
+    return responder(paginar(lista, q));
+  }
+  if (ruta === '/ugle/resumen') {
+    const base = await json(real, '/ugle/resumen');
+    const vs = e.buses.map((b) => vehiculoJson(e, b, t));
+    const porTipo: Record<string, number> = {};
+    vs.forEach((v) => (porTipo[v.tipo] = (porTipo[v.tipo] ?? 0) + 1));
+    return responder({
+      ...(base ?? {}),
+      total: vs.length,
+      porTipo,
+      asientos: vs.reduce((s, v) => s + v.asientos, 0),
+      capacidadMaletas: vs.reduce((s, v) => s + v.capacidad_maletas, 0),
+    });
+  }
 
   if (ruta === '/demo/estado') return responder({ corrida: inicio(), ...(await puntosDemo(real)).estado });
 
