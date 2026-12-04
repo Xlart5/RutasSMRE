@@ -72,11 +72,9 @@ import smre.chofer.ui.theme.NavyLight
 import smre.chofer.ui.theme.NavySoft
 import smre.chofer.ui.theme.Red
 import smre.chofer.ui.track.RutaScreen
-import smre.chofer.ui.track.TrackScreen
 
 private enum class Tab(val titulo: String, val icono: ImageVector) {
     INICIO("Inicio", Icons.Filled.SpaceDashboard),
-    RECORRIDO("Recorrido", Icons.Filled.Route),
     MALETAS("Maletas", Icons.Filled.Inventory2),
     ALERTAS("Alertas", Icons.Filled.Notifications),
     RUTA("Ruta", Icons.Filled.Map),
@@ -86,7 +84,6 @@ private enum class Tab(val titulo: String, val icono: ImageVector) {
 /** Alertas se abre con la campanita; no aparece en la navegación inferior. */
 private val TABS_NAVEGACION = listOf(
     Tab.INICIO,
-    Tab.RECORRIDO,
     Tab.MALETAS,
     Tab.RUTA,
     Tab.PERFIL,
@@ -149,7 +146,6 @@ fun RootScreen(vm: AppViewModel) {
                     when (seleccionada) {
                         Tab.INICIO -> HomeScreen(
                             vm = vm,
-                            onIrARecorrido = { tab = Tab.RECORRIDO.name },
                             onIrAMaletas = { tab = Tab.MALETAS.name },
                             onIrAAlertas = { tab = Tab.ALERTAS.name },
                             onVerificarRecinto = { mostrarVerificacion = true },
@@ -157,7 +153,6 @@ fun RootScreen(vm: AppViewModel) {
                             onSubirMaletas = { mostrarSubir = true },
                             onCronologia = { mostrarCronologia = true },
                         )
-                        Tab.RECORRIDO -> TrackScreen(vm)
                         Tab.MALETAS -> MisMaletasScreen(vm)
                         Tab.ALERTAS -> AlertasScreen(vm)
                         Tab.RUTA -> RutaScreen(vm)

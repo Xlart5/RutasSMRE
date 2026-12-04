@@ -89,7 +89,6 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     vm: AppViewModel,
-    onIrARecorrido: () -> Unit,
     onIrAMaletas: () -> Unit,
     onIrAAlertas: () -> Unit,
     onVerificarRecinto: () -> Unit,
@@ -251,13 +250,6 @@ fun HomeScreen(
                 titulo = "Mi cronología",
                 detalle = "Paradas y recorrido del día, también sin señal",
                 onClick = onCronologia,
-            )
-            Separador()
-            FilaMenu(
-                icono = Icons.Filled.Route,
-                titulo = "Mi recorrido GPS",
-                detalle = "${stats.total} puntos registrados en este celular",
-                onClick = onIrARecorrido,
             )
             Separador()
             FilaMenu(

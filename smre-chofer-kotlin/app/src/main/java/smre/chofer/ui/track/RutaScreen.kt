@@ -55,6 +55,7 @@ fun RutaScreen(vm: AppViewModel) {
         MapaZona(
             ruta = ruta,
             todosLosRecintos = maletaUi.recintos.filter { it.tipo != "cdl" },
+            onActualizar = { vm.cargarRutaZona(forzar = true) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(12.dp),

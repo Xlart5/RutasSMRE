@@ -776,8 +776,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * trae esos campos). Ordena las paradas con el vecino más cercano y pide
      * a OSRM la traza por carretera pasando por todas.
      */
-    fun cargarRutaZona() {
+    fun cargarRutaZona(forzar: Boolean = false) {
         if (cargandoRutaZona.value) return
+        // La ruta ya calculada se guarda: al volver a la pestaña no se pide
+        // otra vez al servidor ni a OSRM (sólo con el botón Actualizar).
+        if (!forzar && rutaZona.value != null) return
         viewModelScope.launch {
             cargandoRutaZona.value = true
             rutaZonaError.value = null

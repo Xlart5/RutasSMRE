@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.outlined.Place
@@ -63,6 +64,8 @@ fun MapaZona(
     modifier: Modifier = Modifier,
     /** Todos los recintos electorales; se dibujan con marcador 3D diferenciado. */
     todosLosRecintos: List<Lugar> = emptyList(),
+    /** Vuelve a pedir la ruta al servidor (botón del mapa). */
+    onActualizar: (() -> Unit)? = null,
 ) {
     val mapaRef = remember { mutableStateOf<MapView?>(null) }
     val clave = remember { mutableStateOf<String?>(null) }
@@ -81,8 +84,10 @@ fun MapaZona(
                     setTileSource(TileSourceFactory.MAPNIK)
                     setMultiTouchControls(true)
                     isTilesScaledToDpi = true
-                    controller.setZoom(12.0)
-                    controller.setCenter(GeoPoint(-17.39, -66.23))
+                    controller.setZoom(if (ruta != null) 13.0 else 12.0)
+                    controller.setCenter(
+                        ruta?.let { GeoPoint(it.origenLat, it.origenLon) } ?: GeoPoint(-17.39, -66.23),
+                    )
                     mapaRef.value = this
                 }
             },
@@ -96,6 +101,7 @@ fun MapaZona(
                 }.orEmpty()
 
                 if (claveNueva.isNotBlank() && claveNueva != clave.value) {
+                    val primeraVez = clave.value == null
                     clave.value = claveNueva
                     animador.value?.cancel()
                     mapa.overlays.clear()
@@ -177,7 +183,7 @@ fun MapaZona(
                                     lats.min() - pad,
                                     lons.min() - pad,
                                 ),
-                                true,
+                                !primeraVez,
                                 96,
                             )
                         }
@@ -315,6 +321,7 @@ fun MapaZona(
         ) {
             Boton(Icons.Filled.Add, "Acercar") { mapaRef.value?.controller?.zoomIn() }
             Boton(Icons.Filled.Remove, "Alejar") { mapaRef.value?.controller?.zoomOut() }
+            onActualizar?.let { Boton(Icons.Filled.Refresh, "Actualizar ruta", onClick = it) }
             Boton(Icons.Filled.Route, "Ver toda la ruta") {
                 val puntos = ruta?.via?.map { GeoPoint(it.first, it.second) }.orEmpty() +
                     ruta?.paradas
