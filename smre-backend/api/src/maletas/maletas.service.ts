@@ -52,9 +52,11 @@ type Transicion = {
  *   registrada → en_custodia → en_camino → en_recinto
  *              → en_retorno → en_cdl
  *
- * El primer escaneo en el CDL registra la maleta; el segundo la saca del
- * CDL (en_custodia). El encargado la marca en camino/en bus, luego se
- * escanea al llegar al recinto y al salir de él, y finalmente al volver al CDL.
+ * El operador del CDL registra la maleta y marca su salida (en_custodia).
+ * Un notario del vehículo la escanea al subirla al bus (en_camino: queda en
+ * ese vehículo, sin dueño). Al bajarla en el recinto, el notario que la
+ * escanea queda a cargo y la maleta, asignada a su recinto. Después se
+ * escanea al salir del recinto y al volver al CDL.
  */
 const TRANSICIONES: Record<string, Transicion> = {
   salida_cdl: {
@@ -64,7 +66,7 @@ const TRANSICIONES: Record<string, Transicion> = {
     lugar: 'cdl',
   },
   en_camino: {
-    desde: ['en_custodia'],
+    desde: ['registrada', 'en_custodia'],
     hacia: 'en_camino',
     etiqueta: 'salida hacia el recinto (en camino / en bus)',
     lugar: 'cdl',
@@ -795,7 +797,9 @@ export class MaletasService {
       `SELECT
          m.id, m.codigo_qr, m.estado, m.ruta_id, m.chofer_id, m.descripcion,
          m.creada_por, m.creada_en, m.actualizada_en, m.transporte,
-         m.cdl_id, m.recinto_id,
+         m.cdl_id, m.recinto_id, m.notario_id,
+         nt.nombres || ' ' || nt.apellidos AS notario_nombre,
+         ve.placa AS vehiculo_placa,
          (m.acta_key IS NOT NULL) AS tiene_acta_entrega,
          (m.acta_recojo_key IS NOT NULL) AS tiene_acta_recojo,
          r.codigo AS recinto_codigo,
@@ -810,6 +814,9 @@ export class MaletasService {
        FROM maletas m
        LEFT JOIN recintos r ON r.id = m.recinto_id
        LEFT JOIN recintos c ON c.id = m.cdl_id
+       LEFT JOIN notarios nt ON nt.id = m.notario_id
+       LEFT JOIN rutas ru ON ru.id = m.ruta_id
+       LEFT JOIN vehiculos ve ON ve.id = ru.vehiculo_id
        WHERE m.codigo_qr = $1`,
       [codigo],
     );
@@ -872,17 +879,46 @@ export class MaletasService {
   }
 
   /**
-   * El OEP no informa qué maleta va a cada recinto: el notario recibe en el
-   * CDL tantas maletas como le tocan (cualquiera) y quedan a su cargo.
-   * Devuelve el motivo si ya completó su cupo.
+   * El OEP no informa qué maleta va a cada recinto: al llegar, el notario
+   * entrega tantas maletas como mesas tiene (cualquiera de las de su
+   * vehículo) y quedan a su cargo. Devuelve el motivo si ya completó su cupo.
    */
   private cupoCompleto(n: { cupo: number; recibidas: number } | null): string | null {
     if (!n) return null;
     if (n.cupo === 0) return 'Usted no tiene maletas asignadas. Consulte con el TED.';
     if (n.recibidas >= n.cupo) {
-      return `Ya recibió sus ${n.cupo} ${n.cupo === 1 ? 'maleta' : 'maletas'}. Entregue esta maleta a otro notario.`;
+      return `Ya entregó sus ${n.cupo} ${n.cupo === 1 ? 'maleta' : 'maletas'}. Esta maleta es de otro notario del vehículo.`;
     }
     return null;
+  }
+
+  /**
+   * Al subir al bus, la maleta queda en el vehículo del notario que la
+   * escanea. El vehículo lleva tantas maletas como mesas suman sus notarios.
+   * Devuelve el motivo si no se puede subir; null si puede.
+   */
+  private async abordajeBloqueado(n: { ruta_id: string | null } | null): Promise<string | null> {
+    if (!n) return null;
+    if (!n.ruta_id) return 'Usted no tiene vehículo asignado. Consulte con la UGLE.';
+    const v = await this.vehiculoDeRuta(n.ruta_id);
+    if (v.cupo === 0) return 'Su vehículo no tiene maletas asignadas. Consulte con el TED.';
+    if (v.abordo >= v.cupo) {
+      return `El vehículo${v.placa ? ` ${v.placa}` : ''} ya lleva sus ${v.cupo} ${v.cupo === 1 ? 'maleta' : 'maletas'}.`;
+    }
+    return null;
+  }
+
+  /** Cupo (mesas de sus notarios) y maletas ya subidas de un vehículo. */
+  private async vehiculoDeRuta(rutaId: string): Promise<{ cupo: number; abordo: number; placa: string | null }> {
+    const r = await this.db.pool.query(
+      `SELECT (SELECT count(*)::int FROM mesas m JOIN notarios n ON n.id = m.notario_id
+               WHERE n.ruta_id = $1 AND n.estado <> 'baja') AS cupo,
+              (SELECT count(*)::int FROM maletas mt
+               WHERE mt.ruta_id = $1 AND mt.estado NOT IN ('registrada', 'en_custodia')) AS abordo,
+              (SELECT v.placa FROM rutas ru JOIN vehiculos v ON v.id = ru.vehiculo_id WHERE ru.id = $1) AS placa`,
+      [rutaId],
+    );
+    return r.rows[0];
   }
 
   /**
@@ -893,20 +929,56 @@ export class MaletasService {
   private async ajenaParaNotario(maletaId: string, usuario?: any): Promise<string | null> {
     if (usuario?.tipo !== 'dispositivo' || !usuario?.sub) return null;
     const r = await this.db.pool.query(
-      `SELECT yo.id AS yo, COALESCE(mt.notario_id, m.notario_id) AS duenio, rc.nombre AS recinto,
-              d.nombres || ' ' || d.apellidos AS duenio_nombre
+      `SELECT yo.id AS yo, yo.nombres || ' ' || yo.apellidos AS yo_nombre, yo.ruta_id AS mi_ruta,
+              COALESCE(mt.notario_id, m.notario_id) AS duenio, rc.nombre AS recinto,
+              d.nombres || ' ' || d.apellidos AS duenio_nombre,
+              mt.codigo_qr, mt.estado, mt.ruta_id, v.placa
        FROM notarios yo
        LEFT JOIN maletas mt ON mt.id = $2
        LEFT JOIN mesas m ON m.maleta_id = $2
        LEFT JOIN recintos rc ON rc.id = COALESCE(mt.recinto_id, m.recinto_id)
        LEFT JOIN notarios d ON d.id = COALESCE(mt.notario_id, m.notario_id)
+       LEFT JOIN rutas ru ON ru.id = mt.ruta_id
+       LEFT JOIN vehiculos v ON v.id = ru.vehiculo_id
        WHERE yo.chofer_id = $1 AND yo.estado <> 'baja'`,
       [usuario.sub, maletaId],
     );
     const f = r.rows[0];
-    if (!f || !f.duenio || f.duenio === f.yo) return null;
-    return `Esta maleta está a cargo de ${f.duenio_nombre}${f.recinto ? ` (${f.recinto})` : ''}. ` +
-      'Escanee solo las maletas que usted recibió.';
+    if (!f) return null;
+    if (f.duenio && f.duenio !== f.yo) {
+      return `Esta maleta está a cargo de ${f.duenio_nombre}${f.recinto ? ` (${f.recinto})` : ''}. ` +
+        'Escanee solo las maletas de su vehículo.';
+    }
+    // Ya subió a otro bus: no es de este vehículo. Se avisa al TED.
+    if (f.estado === 'en_camino' && f.ruta_id && f.ruta_id !== f.mi_ruta) {
+      await this.alertarOtroVehiculo(usuario.sub, f);
+      return `Esta maleta viaja en otro vehículo${f.placa ? ` (${f.placa})` : ''}. ` +
+        'Escanee solo las maletas de su vehículo. Se avisó al TED.';
+    }
+    return null;
+  }
+
+  /** Un notario escaneó una maleta que viaja en otro vehículo (una alerta abierta por maleta). */
+  private async alertarOtroVehiculo(
+    choferId: string,
+    f: { yo_nombre: string; mi_ruta: string | null; codigo_qr: string; placa: string | null; ruta_id: string },
+  ): Promise<void> {
+    const r = await this.db.pool.query(
+      `INSERT INTO alertas (tipo, severidad, chofer_id, ruta_id, mensaje, metadata)
+       SELECT 'maleta_otro_vehiculo', 'alta', $1::uuid, $2::uuid, $3, $4::jsonb
+       WHERE NOT EXISTS (
+         SELECT 1 FROM alertas WHERE tipo = 'maleta_otro_vehiculo' AND estado = 'abierta'
+           AND metadata->>'codigo' = $5)
+       RETURNING *`,
+      [
+        choferId,
+        f.mi_ruta,
+        `${f.yo_nombre} escaneó la maleta ${f.codigo_qr}, que viaja en el vehículo ${f.placa ?? 'de otra ruta'}.`,
+        JSON.stringify({ codigo: f.codigo_qr, rutaMaleta: f.ruta_id, placaMaleta: f.placa }),
+        f.codigo_qr,
+      ],
+    );
+    if (r.rows[0]) this.gateway.broadcastAlerta(r.rows[0]);
   }
 
   /**
@@ -983,9 +1055,11 @@ export class MaletasService {
       };
     }
 
-    const siguiente = this.siguienteEvento(maleta.estado);
-    const lugarRequerido = siguiente ? TRANSICIONES[siguiente].lugar : null;
     const notario = await this.notarioDelUsuario(usuario);
+    // El notario no marca la salida del CDL: escanea al subir la maleta al bus.
+    let siguiente = this.siguienteEvento(maleta.estado);
+    if (notario && siguiente === 'salida_cdl') siguiente = 'en_camino';
+    const lugarRequerido = siguiente ? TRANSICIONES[siguiente].lugar : null;
     // La maleta va al recinto del notario que la lleva (el OEP no lo informa antes).
     const recintoDestino: number | null = maleta.recinto_id ?? notario?.recinto_id ?? null;
 
@@ -1021,13 +1095,16 @@ export class MaletasService {
       mensaje = `Está a ${geo.distanciaMetros} m de ${lugar?.nombre}. Debe estar a ${RADIO_GEOCERCA_M} m o menos.`;
     } else if (siguiente === 'llegada_recinto' && notario && !maleta.recinto_id) {
       mensaje = `Está en ${lugar?.nombre} (${geo.distanciaMetros} m). Al confirmar, la maleta queda asignada a este recinto.`;
+    } else if (siguiente === 'en_camino' && notario) {
+      mensaje = `Está en ${lugar?.nombre} (${geo.distanciaMetros} m). Al confirmar, la maleta queda en su vehículo.`;
     } else {
       mensaje = `Dentro de la geocerca (${geo.distanciaMetros} m). Corresponde: ${TRANSICIONES[siguiente].etiqueta}.`;
     }
 
     const ajena =
       (await this.ajenaParaNotario(maleta.id, usuario)) ??
-      (siguiente === 'salida_cdl' ? this.cupoCompleto(notario) : null);
+      (siguiente === 'en_camino' ? await this.abordajeBloqueado(notario) : null) ??
+      (siguiente === 'llegada_recinto' ? this.cupoCompleto(notario) : null);
     return {
       valido: true,
       existe: true,
@@ -1057,9 +1134,15 @@ export class MaletasService {
     const ajena = await this.ajenaParaNotario(actual.id, usuario);
     if (ajena) throw new ForbiddenException(ajena);
     const notario = await this.notarioDelUsuario(usuario);
-    if (dto.tipo === 'salida_cdl') {
-      const lleno = this.cupoCompleto(notario);
-      if (lleno) throw new ConflictException(lleno);
+    if (notario) {
+      // Versiones anteriores de la app marcaban "salida del CDL": ahora el
+      // notario sube la maleta al bus. El recinto lo decide su llegada.
+      dto = { ...dto, recintoCodigo: undefined, tipo: dto.tipo === 'salida_cdl' ? 'en_camino' : dto.tipo };
+      const bloqueo =
+        dto.tipo === 'en_camino' ? await this.abordajeBloqueado(notario)
+          : dto.tipo === 'llegada_recinto' ? this.cupoCompleto(notario)
+            : null;
+      if (bloqueo) throw new ConflictException(bloqueo);
     }
 
     if (dto.tipo === 'registro') {
@@ -1176,16 +1259,16 @@ export class MaletasService {
       params.push(nuevoRecintoId);
       sets.push(`recinto_id = $${params.length}`);
     }
-    // Al recibirla en el CDL, la maleta queda a cargo del notario (y de su vehículo).
-    if (dto.tipo === 'salida_cdl' && notario) {
+    // Al subirla al bus, la maleta queda en el vehículo (todavía sin notario).
+    if (dto.tipo === 'en_camino' && notario?.ruta_id) {
+      params.push(notario.ruta_id);
+      sets.push(`ruta_id = $${params.length}`);
+    }
+    // Al bajarla en el recinto, queda a cargo del notario y asignada al recinto.
+    if (dto.tipo === 'llegada_recinto' && notario) {
       params.push(notario.id);
       sets.push(`notario_id = $${params.length}`);
-      if (notario.ruta_id) {
-        params.push(notario.ruta_id);
-        sets.push(`ruta_id = $${params.length}`);
-      }
     }
-    // Al bajarla en el recinto, la maleta queda asignada a ese recinto.
     if (dto.tipo === 'llegada_recinto' && actual.recinto_id === null && lugar) {
       params.push(lugar.id);
       sets.push(`recinto_id = $${params.length}`);

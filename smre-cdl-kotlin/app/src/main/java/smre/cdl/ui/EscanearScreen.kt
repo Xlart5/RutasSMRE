@@ -195,7 +195,7 @@ fun EscanearScreen(vm: CdlViewModel, sesion: SesionCdl) {
                 )
                 OpcionFase(
                     titulo = "Despacho",
-                    detalle = "Salida y en camino",
+                    detalle = "Salida del CDL",
                     seleccionado = modo == "despacho",
                     modifier = Modifier.weight(1f),
                     onClick = { vm.seleccionarModo("despacho") },

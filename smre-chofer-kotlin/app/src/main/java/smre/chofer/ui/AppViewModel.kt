@@ -521,9 +521,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Escaneo en el CDL: el notario recibe la cantidad de maletas que le toca
-     * (registrada → en custodia) y quedan a su cargo. El servidor rechaza una
-     * maleta que ya recibió otro notario o una de más.
+     * Escaneo al subir la maleta al bus: queda en el vehículo del notario
+     * (en camino), todavía sin dueño. El servidor rechaza una maleta que ya
+     * va en otro vehículo o una de más.
      */
     fun escanearMiMaleta(payload: String) {
         val limpio = payload.trim()
@@ -547,15 +547,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 j.optBoolean("esAjena") -> viajeUi.value = viajeUi.value.copy(trabajando = false, error = mensaje)
                 !j.optBoolean("existe") ->
                     viajeUi.value = viajeUi.value.copy(trabajando = false, error = "La maleta $codigo aún no fue registrada en el CDL. Pida al operador que la registre.")
-                j.optString("siguienteEvento") != "salida_cdl" ->
+                j.optString("siguienteEvento") != "en_camino" ->
                     viajeUi.value = viajeUi.value.copy(trabajando = false, aviso = "La maleta $codigo ya está escaneada (${j.optString("estadoEtiqueta")}).")
                 !j.optBoolean("puedeAvanzar") -> viajeUi.value = viajeUi.value.copy(trabajando = false, error = mensaje)
                 else -> {
                     val r = conToken {
-                        api.registrarEventoMaleta(codigo, "salida_cdl", pos.first, pos.second, null, null, null)
+                        api.registrarEventoMaleta(codigo, "en_camino", pos.first, pos.second, null, null, null)
                     }
                     viajeUi.value = if (r.ok) {
-                        viajeUi.value.copy(trabajando = false, aviso = "Maleta $codigo recibida.")
+                        viajeUi.value.copy(trabajando = false, aviso = "Maleta $codigo subida al vehículo.")
                     } else {
                         viajeUi.value.copy(trabajando = false, error = r.mensaje())
                     }
@@ -916,12 +916,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val recinto = maleta.texto("recinto_codigo").ifBlank {
             maletaUi.value.recintoCodigo.orEmpty()
-        }
-        if (tipo == "en_camino" && recinto.isBlank()) {
-            maletaUi.value = maletaUi.value.copy(
-                error = "Seleccione el recinto destino antes de marcar «en camino».",
-            )
-            return
         }
         maletaUi.value = maletaUi.value.copy(
             registrando = true,

@@ -56,6 +56,15 @@ const salida = (p) => {
   return f;
 };
 
+/** Evento "en camino" (la maleta sube al bus), como lo envía la app. */
+const subir = (p) => {
+  const f = new FormData();
+  f.append('tipo', 'en_camino');
+  f.append('latitud', String(p.latitud));
+  f.append('longitud', String(p.longitud));
+  return f;
+};
+
 // Estado compartido entre pasos (se ejecutan en orden).
 const e = { notarios: [], maletas: [] };
 
@@ -206,7 +215,7 @@ test('6. UGLE registra un vehículo y el modelo completa su capacidad', async ()
   assert.equal(repetido.status, 409, 'la placa no se puede repetir');
 });
 
-test('7. generación de rutas: los notarios viajan con TODAS sus maletas', async () => {
+test('7. generación de rutas: cada vehículo lleva las maletas de sus notarios', async () => {
   const gen = await ok('POST', '/ruteo/generar', { cdlId: Number(e.cdl.id) });
   assert.ok(gen.loteId, JSON.stringify(gen));
   const lote = await ok('GET', `/ruteo/lotes/${gen.loteId}`);
@@ -218,42 +227,69 @@ test('7. generación de rutas: los notarios viajan con TODAS sus maletas', async
   for (const n of e.notarios) {
     const viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
     assert.ok(viaje.ruta, `notario sin vehículo: ${JSON.stringify(gen)}`);
-    assert.equal(viaje.maletas.length, e.cupo[n.recinto.id], 'viaja con TODAS sus maletas');
+    n.rutaId = viaje.ruta.id;
+    assert.equal(viaje.resumen.miCupo, e.cupo[n.recinto.id], 'su cupo son sus mesas');
+  }
+  for (const n of e.notarios) {
+    const viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
+    const delVehiculo = e.notarios.filter((x) => x.rutaId === n.rutaId).reduce((t, x) => t + e.cupo[x.recinto.id], 0);
+    assert.equal(viaje.maletas.length, delVehiculo, 'el vehículo lleva las maletas de todos sus notarios');
+    n.cupoVehiculo = delVehiculo;
   }
 });
 
-test('8. día del despliegue: recibe N maletas en el CDL, inicio del viaje y GPS en vivo', async () => {
+test('8. día del despliegue: el CDL marca la salida, el notario sube las maletas al bus, inicio y GPS', async () => {
   const n = e.notarios[0];
+  const otro = e.notarios[1];
+  const mismoBus = otro.rutaId === n.rutaId;
   let viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
   assert.ok(viaje.ruta, 'el notario ve su vehículo y su ruta');
-  assert.equal(viaje.maletas.length, 4);
-  assert.equal(viaje.puedeIniciar, false, 'no puede salir sin escanear sus maletas');
+  assert.equal(viaje.puedeIniciar, false, 'no puede salir sin las maletas a bordo');
   assert.equal((await api('POST', '/despliegue/iniciar', { lat: e.cdl.latitud ?? -17.334, lon: e.cdl.longitud ?? -66.23 }, n.token)).status, 409);
 
   const cdl = { latitud: -17.3340774, longitud: -66.2307009 };
-  // Otro notario recibe una maleta: queda a su cargo y el primero no la puede tomar.
-  const otro = e.notarios[1];
-  const deOtro = e.maletas[6];
-  await ok('POST', `/maletas/${deOtro.codigo}/evento`, salida(cdl), otro.token);
-  const rechazo = await api('POST', `/maletas/${deOtro.codigo}/evento`, salida(cdl), n.token);
-  assert.equal(rechazo.status, 403, `maleta de otro notario → ${rechazo.status}`);
-  const v = await ok('POST', '/maletas/validar', { payload: deOtro.payload, ...cdl }, n.token);
-  assert.equal(v.esAjena, true);
+  const C = n.cupoVehiculo;
+  // Una maleta de más, para comprobar que el bus no lleva más de su cupo.
+  const extra = await ok('POST', '/maletas', { descripcion: 'Maleta e2e extra' });
+  e.maletas.push({ codigo: extra.codigo_qr ?? extra.codigo, payload: extra.qrPayload });
+  e.abordo = e.maletas.slice(0, C);
 
-  // Recibe 4 maletas cualesquiera (su cantidad); la quinta se rechaza.
-  e.mias = e.maletas.slice(0, 4);
-  for (const m of e.mias) {
-    // Igual que la app: valida el QR firmado y registra la salida del CDL.
+  // El CDL (panel) marca la salida de la primera: queda en custodia, sin vehículo ni notario.
+  await ok('POST', `/maletas/${e.abordo[0].codigo}/evento`, salida(cdl));
+  let d = await ok('GET', `/maletas/${e.abordo[0].codigo}`);
+  assert.equal(d.estado, 'en_custodia');
+  assert.equal(d.ruta_id, null);
+  assert.equal(d.notario_id, null);
+
+  // El notario las sube al bus (con o sin salida marcada en el CDL).
+  for (const [k, m] of e.abordo.entries()) {
     const val = await ok('POST', '/maletas/validar', { payload: m.payload, ...cdl }, n.token);
+    assert.equal(val.siguienteEvento, 'en_camino');
     assert.equal(val.puedeAvanzar, true, val.mensaje);
-    await ok('POST', `/maletas/${m.codigo}/evento`, salida(cdl), n.token);
+    // La app anterior enviaba "salida_cdl": se toma como subida al bus.
+    await ok('POST', `/maletas/${m.codigo}/evento`, k === 1 ? salida(cdl) : subir(cdl), n.token);
   }
-  const quinta = e.maletas[4];
-  const vq = await ok('POST', '/maletas/validar', { payload: quinta.payload, ...cdl }, n.token);
-  assert.equal(vq.puedeAvanzar, false, 'con sus 4 maletas no recibe una quinta');
-  assert.equal((await api('POST', `/maletas/${quinta.codigo}/evento`, salida(cdl), n.token)).status, 409);
+  d = await ok('GET', `/maletas/${e.abordo[0].codigo}`);
+  assert.equal(d.estado, 'en_camino');
+  assert.equal(String(d.ruta_id), String(n.rutaId), 'la maleta queda en el vehículo');
+  assert.equal(d.notario_id, null, 'todavía sin notario a cargo');
+  assert.equal(d.recinto_id, null, 'todavía sin recinto');
+
+  // El bus ya lleva su cupo: una más se rechaza.
+  const ve = await ok('POST', '/maletas/validar', { payload: extra.qrPayload, ...cdl }, n.token);
+  assert.equal(ve.puedeAvanzar, false, 'el vehículo ya lleva todas sus maletas');
+  assert.equal((await api('POST', `/maletas/${e.maletas.at(-1).codigo}/evento`, subir(cdl), n.token)).status, 409);
+
+  // Si el otro notario va en otro bus, no puede tomar una maleta de este.
+  if (!mismoBus) {
+    const vo = await ok('POST', '/maletas/validar', { payload: e.abordo[0].payload, ...cdl }, otro.token);
+    assert.equal(vo.esAjena, true);
+    const alertas = await ok('GET', '/alertas?estado=abierta');
+    assert.ok(alertas.some((a) => a.tipo === 'maleta_otro_vehiculo' && a.metadata?.codigo === e.abordo[0].codigo));
+  }
+
   viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
-  assert.deepEqual(viaje.maletas.map((m) => m.codigo).sort(), e.mias.map((m) => m.codigo).sort());
+  assert.deepEqual(viaje.maletas.map((m) => m.codigo).sort(), e.abordo.map((m) => m.codigo).sort());
   assert.equal(viaje.puedeIniciar, true, viaje.motivo);
   await ok('POST', '/despliegue/iniciar', { lat: cdl.latitud, lon: cdl.longitud }, n.token);
 
@@ -275,11 +311,13 @@ test('8. día del despliegue: recibe N maletas en el CDL, inicio del viaje y GPS
   const yo = vivo.notarios.find((x) => x.choferId === n.choferId);
   assert.ok(yo, 'el notario aparece en el mapa en vivo');
   assert.ok(yo.placa, 'con la placa de su vehículo');
+  assert.equal(yo.maletasEnCamino, C, 'con las maletas que lleva el vehículo');
 });
 
-test('8b. al bajar la maleta en el recinto queda asignada; lejos se rechaza y avisa al TED', async () => {
+test('8b. al bajar la maleta en el recinto queda a cargo del notario y en su recinto', async () => {
   const n = e.notarios[0];
-  const [m1, m2] = e.mias;
+  const otro = e.notarios[1];
+  const [m1, m2] = e.abordo;
   const lejos = { latitud: n.recinto.latitud + 0.02, longitud: n.recinto.longitud };
   const cerca = { latitud: n.recinto.latitud + 0.0005, longitud: n.recinto.longitud };
   const llegada = (p) => {
@@ -307,7 +345,25 @@ test('8b. al bajar la maleta en el recinto queda asignada; lejos se rechaza y av
   const d = await ok('GET', `/maletas/${m1.codigo}`);
   assert.equal(d.estado, 'en_recinto');
   assert.equal(String(d.recinto_id), String(n.recinto.id), 'la maleta queda en el recinto del notario');
+  assert.equal(d.notario_id, n.id, 'y a cargo del notario que la bajó');
   assert.equal((await ok('GET', `/recintos/${n.recinto.id}`)).maletas, 2, 'el recinto cuenta las que llegaron');
+
+  // Otro notario ya no puede tomar una maleta entregada.
+  const vo = await ok('POST', '/maletas/validar', { payload: m1.payload, ...cerca }, otro.token);
+  assert.equal(vo.esAjena, true);
+
+  // Con su cupo entregado, no baja una maleta más (es de otro notario del bus).
+  const cupo = e.cupo[n.recinto.id];
+  const resto = e.abordo.slice(2);
+  if (resto.length > cupo - 2) {
+    for (const m of resto.slice(0, cupo - 2)) await ok('POST', `/maletas/${m.codigo}/evento`, llegada(cerca), n.token);
+    const sobra = resto[cupo - 2];
+    const vs = await ok('POST', '/maletas/validar', { payload: sobra.payload, ...cerca }, n.token);
+    assert.equal(vs.puedeAvanzar, false, 'ya entregó todas sus maletas');
+    assert.match(vs.mensaje, /Ya entregó sus/);
+    const viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);
+    assert.equal(viaje.resumen.misEntregadas, cupo);
+  }
 });
 
 test('9. cronología del día en el panel y en la app', async () => {

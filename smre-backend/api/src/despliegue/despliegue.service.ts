@@ -78,25 +78,35 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
   // ----------------------------------------------------------- app del notario
 
   /**
-   * Lo que el notario ve el día del despliegue: su vehículo, su ruta y sus
-   * maletas. Le tocan tantas maletas como mesas tiene asignadas; en el CDL
-   * escanea esa cantidad (cualquiera) y quedan a su cargo.
+   * Lo que el notario ve el día del despliegue: su vehículo, su ruta y las
+   * maletas del vehículo. El vehículo lleva tantas maletas como mesas suman
+   * sus notarios; cualquiera de ellos las escanea al subirlas al bus. Cada
+   * notario se hace cargo de las suyas recién al bajarlas en su recinto.
    */
   async miViaje(choferId: string) {
     const notario = await this.notario(choferId);
-    const [ruta, cupoQ, maletas] = await Promise.all([
+    const [ruta, cupoQ, maletas, mias] = await Promise.all([
       notario.ruta_id ? this.ruta(notario.ruta_id, notario.recinto_id) : Promise.resolve(null),
-      this.db.pool.query('SELECT count(*)::int AS n FROM mesas WHERE notario_id = $1', [notario.id]),
+      this.db.pool.query(
+        `SELECT count(*)::int AS n FROM mesas m JOIN notarios n ON n.id = m.notario_id
+         WHERE n.ruta_id = $1 AND n.estado <> 'baja'`,
+        [notario.ruta_id],
+      ),
       this.db.pool.query(
         `SELECT mt.codigo_qr AS codigo, mt.estado
          FROM maletas mt
-         WHERE mt.notario_id = $1 AND mt.estado <> 'registrada'
+         WHERE mt.ruta_id = $1 AND mt.estado NOT IN ('registrada', 'en_custodia')
          ORDER BY (SELECT min(e.creado_en) FROM maleta_eventos e
-                   WHERE e.maleta_id = mt.id AND e.tipo = 'salida_cdl') NULLS LAST, mt.codigo_qr`,
+                   WHERE e.maleta_id = mt.id AND e.tipo = 'en_camino') NULLS LAST, mt.codigo_qr`,
+        [notario.ruta_id],
+      ),
+      this.db.pool.query(
+        `SELECT (SELECT count(*)::int FROM mesas WHERE notario_id = $1) AS cupo,
+                (SELECT count(*)::int FROM maletas WHERE notario_id = $1 AND estado <> 'registrada') AS entregadas`,
         [notario.id],
       ),
     ]);
-    const cupo: number = cupoQ.rows[0].n;
+    const cupo: number = notario.ruta_id ? cupoQ.rows[0].n : 0;
     const recibidas = maletas.rows;
     const faltan = Math.max(0, cupo - recibidas.length);
     // "mesa" es solo el número de orden (1, 2, 3…) para la lista de la app.
@@ -104,8 +114,8 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
       ...recibidas.map((m, i) => ({ mesa: i + 1, codigo: m.codigo, estado: m.estado })),
       ...Array.from({ length: faltan }, (_, i) => ({ mesa: recibidas.length + i + 1, codigo: null, estado: null })),
     ];
-    const enCustodia = recibidas.filter((m) => m.estado === 'en_custodia').length;
-    const puedeIniciar = !!ruta && cupo > 0 && faltan === 0 && enCustodia > 0;
+    const enCustodia = recibidas.filter((m) => m.estado === 'en_camino').length;
+    const puedeIniciar = !!ruta && cupo > 0 && faltan === 0 && !notario.viaje_iniciado_en;
     return {
       notario: {
         id: notario.id,
@@ -121,8 +131,10 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
         sinRegistrar: 0,
         porEscanear: faltan,
         enCustodia,
-        enCamino: recibidas.filter((m) => m.estado === 'en_camino').length,
+        enCamino: enCustodia,
         entregadas: recibidas.filter((m) => ['en_recinto', 'en_retorno', 'en_cdl'].includes(m.estado)).length,
+        miCupo: mias.rows[0].cupo,
+        misEntregadas: mias.rows[0].entregadas,
       },
       puedeIniciar,
       motivo: !ruta
@@ -130,7 +142,7 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
         : !cupo
           ? 'No tiene maletas asignadas.'
           : faltan
-            ? `Escanee en el CDL ${faltan === 1 ? '1 maleta más' : `${faltan} maletas más`} (lleva ${recibidas.length} de ${cupo}).`
+            ? `Faltan subir al vehículo ${faltan === 1 ? '1 maleta' : `${faltan} maletas`} (van ${recibidas.length} de ${cupo}).`
             : notario.viaje_iniciado_en
               ? 'El recorrido ya está iniciado.'
               : null,
@@ -138,8 +150,8 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Inicia el recorrido: exige estar en el CDL con TODAS sus maletas
-   * escaneadas. Pasa las maletas a "en camino" (con su evento en la bitácora),
+   * Inicia el recorrido: exige estar en el CDL con TODAS las maletas del
+   * vehículo a bordo (ya quedaron "en camino" al escanearlas al subir). Pasa
    * al notario a "activo" y a la ruta y el vehículo a "en curso".
    */
   async iniciar(choferId: string, dto: IniciarViajeDto) {
@@ -159,21 +171,6 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
     const c = await this.db.pool.connect();
     try {
       await c.query('BEGIN');
-      const maletas = await c.query(
-        `UPDATE maletas SET estado = 'en_camino', actualizada_en = now()
-         WHERE notario_id = $1 AND estado = 'en_custodia'
-         RETURNING id`,
-        [notarioId],
-      );
-      await c.query(
-        `INSERT INTO maleta_eventos
-           (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud, posicion, actor, metadata)
-         SELECT id, 'en_camino', 'en_custodia', 'en_camino', $2::float8, $3::float8,
-                ST_SetSRID(ST_MakePoint($3::float8, $2::float8), 4326)::geography, $4, $5::jsonb
-         FROM unnest($1::uuid[]) AS id`,
-        [maletas.rows.map((x) => x.id), dto.lat, dto.lon, actor,
-          JSON.stringify({ lugar: 'cdl', lugarNombre: cdl.nombre, distanciaMetros: distanciaM, inicioDeRecorrido: true })],
-      );
       await c.query(
         `UPDATE notarios SET estado = 'activo', viaje_iniciado_en = now(), actualizado_en = now() WHERE id = $1`,
         [notarioId],
@@ -181,7 +178,7 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
       await c.query(`UPDATE rutas SET estado = 'en_curso', actualizada_en = now() WHERE id = $1 AND estado = 'planificada'`, [viaje.ruta!.id]);
       await c.query(`UPDATE vehiculos SET estado = 'en_ruta', actualizado_en = now() WHERE ruta_id = $1 AND estado = 'asignado'`, [viaje.ruta!.id]);
       await c.query('COMMIT');
-      this.log.log(`Recorrido iniciado: ${viaje.notario.nombre} con ${maletas.rowCount} maletas`);
+      this.log.log(`Recorrido iniciado: ${viaje.notario.nombre} (${actor}) con ${viaje.resumen.enCamino} maletas en el vehículo`);
     } catch (e) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw e;
@@ -200,8 +197,8 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
          SELECT notario_id, count(*)::int AS maletas
          FROM mesas WHERE notario_id IS NOT NULL GROUP BY notario_id
        ), camino AS (
-         SELECT notario_id, count(*)::int AS en_camino
-         FROM maletas WHERE estado = 'en_camino' AND notario_id IS NOT NULL GROUP BY notario_id
+         SELECT ruta_id, count(*)::int AS en_camino
+         FROM maletas WHERE estado = 'en_camino' AND ruta_id IS NOT NULL GROUP BY ruta_id
        )
        SELECT p.chofer_id, p.latitud, p.longitud, p.velocidad_kmh, p.bateria_pct, p.ts_evento,
               n.id AS notario_id, n.nombres || ' ' || n.apellidos AS nombre, n.ci, n.estado,
@@ -214,7 +211,7 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
        LEFT JOIN rutas ru ON ru.id = n.ruta_id
        LEFT JOIN vehiculos v ON v.id = ru.vehiculo_id
        LEFT JOIN cupo cu ON cu.notario_id = n.id
-       LEFT JOIN camino ca ON ca.notario_id = n.id
+       LEFT JOIN camino ca ON ca.ruta_id = n.ruta_id
        WHERE p.ts_evento > now() - interval '24 hours'`,
     );
     const ahora = Date.now();

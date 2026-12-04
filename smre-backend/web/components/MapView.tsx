@@ -51,6 +51,7 @@ const TIPO_ALERTA: Record<string, string> = {
   maleta_no_asignada: 'Maleta no asignada',
   ruta_desviada: 'Desvío de ruta',
   maleta_fuera_del_recinto: 'Maleta fuera del recinto',
+  maleta_otro_vehiculo: 'Maleta de otro vehículo',
   separado_del_vehiculo: 'Separado del vehículo',
   fuera_de_ruta: 'Fuera de ruta',
 };

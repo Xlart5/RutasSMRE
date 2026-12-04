@@ -411,13 +411,18 @@ export class CdlService implements OnModuleInit {
         };
       } else {
         const siguiente = validacion.siguienteEvento;
-        if (!['salida_cdl', 'en_camino'].includes(siguiente)) {
+        if (siguiente === 'en_camino') {
           throw new ConflictException(
-            `El siguiente paso (${validacion.siguienteEtiqueta ?? siguiente}) no corresponde al despacho del CDL.`,
+            `La maleta ${codigo} ya salió del CDL. La sube al bus un notario del vehículo, escaneándola desde su app.`,
           );
         }
-        // El recinto destino ya lo asignó el responsable de maleta desde su
-        // app; el operador CDL solo escanea para avanzar los estados.
+        if (siguiente !== 'salida_cdl') {
+          throw new ConflictException(
+            `La maleta ${codigo} ya está ${validacion.estadoEtiqueta ?? validacion.estado}: no corresponde al despacho del CDL.`,
+          );
+        }
+        // El operador solo marca la salida del CDL. En qué vehículo va lo
+        // registra el notario al subirla al bus; el recinto, al bajarla.
         resultado = await this.maletas.registrarEvento(
           codigo,
           {

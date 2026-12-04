@@ -67,8 +67,8 @@ import smre.chofer.ui.theme.Navy
 private fun etiqueta(estado: String?) = when (estado) {
     null -> "Sin registrar en el CDL"
     "registrada" -> "Por escanear"
-    "en_custodia" -> "Recibida"
-    "en_camino" -> "En camino"
+    "en_custodia" -> "Por subir"
+    "en_camino" -> "En el vehículo"
     "en_recinto" -> "Entregada en el recinto"
     "en_retorno" -> "De regreso"
     "en_cdl" -> "Devuelta al CDL"
@@ -78,10 +78,10 @@ private fun etiqueta(estado: String?) = when (estado) {
 private fun lista(estado: String?) = estado != null && estado != "registrada"
 
 /**
- * Día del despliegue: el notario ve su vehículo, su ruta y sus maletas;
- * escanea en el CDL la cantidad de maletas que le toca (cualquiera de las que
- * le entregan) y, cuando las tiene todas,
- * inicia el recorrido (se enciende el GPS).
+ * Día del despliegue: el notario ve su vehículo, su ruta y las maletas del
+ * vehículo; las escanea al subirlas al bus y, cuando están todas a bordo,
+ * inicia el recorrido (se enciende el GPS). Cada notario se hace cargo de
+ * las suyas al bajarlas en su recinto.
  */
 @Composable
 fun MiViajeScreen(vm: AppViewModel, onCerrar: () -> Unit) {
@@ -210,9 +210,9 @@ fun MiViajeScreen(vm: AppViewModel, onCerrar: () -> Unit) {
             // ------------------------------------------------------- maletas
             val listas = v.maletas.count { lista(it.estado) }
             Tarjeta {
-                Text("Sus maletas", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Text("Maletas del vehículo", style = MaterialTheme.typography.titleMedium, color = Ink)
                 Text(
-                    "$listas de ${v.maletas.size} escaneadas en el CDL",
+                    "$listas de ${v.maletas.size} subidas al vehículo",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )
@@ -227,7 +227,7 @@ fun MiViajeScreen(vm: AppViewModel, onCerrar: () -> Unit) {
                 if (!v.iniciado) {
                     Spacer(Modifier.height(10.dp))
                     BotonSecundario(
-                        texto = if (ui.trabajando) "Procesando…" else "Escanear mis maletas",
+                        texto = if (ui.trabajando) "Procesando…" else "Escanear maletas al subir",
                         icono = Icons.Filled.QrCodeScanner,
                         habilitado = !ui.trabajando,
                         onClick = {
@@ -256,7 +256,7 @@ fun MiViajeScreen(vm: AppViewModel, onCerrar: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Se habilita cuando escaneó todas sus maletas y está en el CDL. Al iniciar se enciende el GPS.",
+                    "Se habilita cuando todas las maletas del vehículo están a bordo y usted está en el CDL. Al iniciar se enciende el GPS.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )

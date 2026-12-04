@@ -37,7 +37,7 @@ data class DiaCronologia(
 
 private val TEXTO_EVENTO = mapOf(
     "salida_cdl" to "Recibió la maleta en el CDL",
-    "en_camino" to "Maleta en camino",
+    "en_camino" to "Subió la maleta al vehículo",
     "llegada_recinto" to "Entregó la maleta en el recinto",
     "salida_recinto" to "Recogió la maleta del recinto",
     "llegada_cdl" to "Devolvió la maleta al CDL",
