@@ -367,7 +367,7 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
 
   // ----------------------------------------------------------- rutas por zona
 
-  async rutasMapa(f: { ruta?: string; circunscripcion?: number; provincia?: string; municipio?: string }) {
+  async rutasMapa(f: { ruta?: string; circunscripcion?: number; provincia?: string; municipio?: string; todas?: boolean }) {
     // Zonas (circunscripción → provincia → municipio) con al menos una ruta activa.
     const zonas = await this.db.pool.query(
       `SELECT DISTINCT rc.circunscripcion, rc.provincia, rc.municipio
@@ -377,7 +377,7 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
        WHERE r.estado IN ('planificada', 'en_curso') AND r.vehiculo_id IS NOT NULL
        ORDER BY 1, 2, 3`,
     );
-    const hayFiltro = !!f.ruta || f.circunscripcion !== undefined || !!f.provincia || !!f.municipio;
+    const hayFiltro = !!f.todas || !!f.ruta || f.circunscripcion !== undefined || !!f.provincia || !!f.municipio;
     if (!hayFiltro || (f.circunscripcion !== undefined && !Number.isFinite(f.circunscripcion))) {
       return { zonas: zonas.rows, rutas: [] };
     }

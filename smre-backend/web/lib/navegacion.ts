@@ -18,7 +18,8 @@ export type IconoNav =
   | 'reloj'
   | 'tendencia'
   | 'grafico'
-  | 'senal';
+  | 'senal'
+  | 'alerta';
 
 export type ItemNav = {
   href: string;
@@ -56,6 +57,7 @@ export const NAVEGACION: GrupoNav[] = [
     titulo: 'Operación',
     items: [
       { href: '/', titulo: 'Mapa en vivo', descripcion: 'Posición actual de los dispositivos', icono: 'mapa', claves: 'gps tiempo real inicio' },
+      { href: '/alertas', titulo: 'Alertas', descripcion: 'Alertas por zona y por dispositivo', icono: 'alerta', claves: 'avisos sos incidentes' },
       { href: '/despliegue', titulo: 'Despliegue', descripcion: 'Notarios en ruta, separaciones y alertas', icono: 'vivo', claves: 'dia eleccion alertas separados' },
       { href: '/maletas', titulo: 'Maletas', descripcion: 'Estado y cadena de custodia', icono: 'maleta', claves: 'qr custodia acta' },
       { href: '/cdl', titulo: 'Despacho en CDL', descripcion: 'Entrega y recepción de maletas en el CDL', icono: 'almacen', claves: 'cdl escaneo despacho' },

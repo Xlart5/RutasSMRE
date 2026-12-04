@@ -90,6 +90,12 @@ export const IconSenal = ({ size = 18 }: P) =>
     <circle key="b" cx="12" cy="19" r="1.4" fill="currentColor" />,
   ]);
 
+export const IconAlerta = ({ size = 18 }: P) =>
+  svg(size, [
+    <path key="a" d="M18 9.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5Z" {...t} />,
+    <path key="b" d="M10 19.5a2.2 2.2 0 0 0 4 0" {...t} />,
+  ]);
+
 // Interfaz
 export const IconBuscar = ({ size = 17 }: P) =>
   svg(size, [<circle key="a" cx="11" cy="11" r="6.5" {...t} />, <path key="b" d="m16 16 4.5 4.5" {...t} />]);
@@ -124,6 +130,7 @@ const POR_NOMBRE: Record<IconoNav, (p: P) => ReactElement> = {
   tendencia: IconTendencia,
   grafico: IconGrafico,
   senal: IconSenal,
+  alerta: IconAlerta,
 };
 
 export function IconoModulo({ nombre, size }: { nombre: IconoNav; size?: number }) {

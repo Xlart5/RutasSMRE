@@ -225,15 +225,55 @@ export class AlertasService {
     return r.rows[0];
   }
 
-  async listar(estado?: string): Promise<any[]> {
+  /**
+   * Alertas con su notario, zona (circunscripción, provincia y municipio de su
+   * recinto) y dispositivo, filtrables por cualquiera de ellos.
+   */
+  async listar(f: {
+    estado?: string;
+    circunscripcion?: number;
+    provincia?: string;
+    municipio?: string;
+    chofer?: string;
+    limite?: number;
+  } = {}): Promise<any[]> {
     const params: any[] = [];
-    let where = '';
-    if (estado) {
-      where = 'WHERE estado = $1';
-      params.push(estado);
+    const cond: string[] = [];
+    const agregar = (sql: string, valor: unknown) => {
+      params.push(valor);
+      cond.push(sql.replace('?', `$${params.length}`));
+    };
+    if (f.estado) agregar('a.estado = ?', f.estado);
+    if (f.circunscripcion !== undefined && Number.isFinite(f.circunscripcion)) {
+      agregar('COALESCE(rc.circunscripcion, n.circunscripcion) = ?', f.circunscripcion);
     }
+    if (f.provincia) agregar('COALESCE(rc.provincia, n.provincia) = ?', f.provincia);
+    if (f.municipio) agregar('COALESCE(rc.municipio, n.municipio) = ?', f.municipio);
+    if (f.chofer) agregar('a.chofer_id = ?::uuid', f.chofer);
+    const limite = Math.min(Math.max(Number(f.limite) || 200, 1), 1000);
+    params.push(limite);
     const r = await this.db.pool.query(
-      `SELECT * FROM alertas ${where} ORDER BY creada_en DESC LIMIT 200`,
+      `SELECT a.*,
+              n.nombres || ' ' || n.apellidos AS notario,
+              rc.nombre AS recinto,
+              COALESCE(rc.circunscripcion, n.circunscripcion) AS circunscripcion,
+              COALESCE(rc.provincia, n.provincia) AS provincia,
+              COALESCE(rc.municipio, n.municipio) AS municipio,
+              d.nombre AS dispositivo, d.imei_ultimos,
+              v.placa
+       FROM alertas a
+       LEFT JOIN notarios n ON n.chofer_id = a.chofer_id
+       LEFT JOIN recintos rc ON rc.id = n.recinto_id
+       LEFT JOIN LATERAL (
+         SELECT nombre, imei_ultimos FROM dispositivos
+         WHERE chofer_id = a.chofer_id
+         ORDER BY ultimo_acceso DESC NULLS LAST LIMIT 1
+       ) d ON true
+       LEFT JOIN rutas ru ON ru.id = COALESCE(a.ruta_id, n.ruta_id)
+       LEFT JOIN vehiculos v ON v.id = ru.vehiculo_id
+       ${cond.length ? `WHERE ${cond.join(' AND ')}` : ''}
+       ORDER BY a.creada_en DESC
+       LIMIT $${params.length}`,
       params,
     );
     return r.rows;

@@ -41,12 +41,14 @@ export class DespliegueController {
     @Query('provincia') provincia?: string,
     @Query('municipio') municipio?: string,
     @Query('ruta') ruta?: string,
+    @Query('todas') todas?: string,
   ) {
     return this.despliegue.rutasMapa({
       ruta: /^[0-9a-f-]{36}$/i.test(ruta ?? '') ? ruta : undefined,
       circunscripcion: circunscripcion ? Number(circunscripcion) : undefined,
       provincia: provincia?.trim() || undefined,
       municipio: municipio?.trim() || undefined,
+      todas: todas === '1' || todas === 'true',
     });
   }
 }

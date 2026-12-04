@@ -10,8 +10,22 @@ export class AlertasController {
 
   @Roles('admin', 'monitor')
   @Get()
-  async listar(@Query('estado') estado?: string) {
-    return this.alertasService.listar(estado);
+  async listar(
+    @Query('estado') estado?: string,
+    @Query('circunscripcion') circunscripcion?: string,
+    @Query('provincia') provincia?: string,
+    @Query('municipio') municipio?: string,
+    @Query('chofer') chofer?: string,
+    @Query('limite') limite?: string,
+  ) {
+    return this.alertasService.listar({
+      estado: estado === 'abierta' || estado === 'cerrada' ? estado : undefined,
+      circunscripcion: circunscripcion ? Number(circunscripcion) : undefined,
+      provincia: provincia?.trim() || undefined,
+      municipio: municipio?.trim() || undefined,
+      chofer: /^[0-9a-f-]{36}$/i.test(chofer ?? '') ? chofer : undefined,
+      limite: limite ? Number(limite) : undefined,
+    });
   }
 
   /** SOS u observación enviada desde la app del chofer. */
