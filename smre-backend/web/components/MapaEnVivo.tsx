@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { quitarMapa } from './quitarMapa';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 
@@ -125,7 +126,7 @@ export default function MapaEnVivo({ puntos, seleccionado, onSeleccionar, alto =
     ro.observe(contenedor.current);
     return () => {
       ro.disconnect();
-      mapa.remove();
+      quitarMapa(mapa);
       mapaRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

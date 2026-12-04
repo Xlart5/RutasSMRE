@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { quitarMapa } from './quitarMapa';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import type { PuntoMapa } from '../lib/mapa';
@@ -52,7 +53,7 @@ export default function MapaPuntos({ puntos, onSeleccionar, seleccionado, alto =
     ro.observe(contenedor.current);
     return () => {
       ro.disconnect();
-      mapa.remove();
+      quitarMapa(mapa);
       mapaRef.current = null;
     };
   }, []);

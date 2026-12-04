@@ -416,6 +416,8 @@ export default function RuteoPage() {
               <MapaLineas
                 etiqueta="Mapa de rutas"
                 lineas={lineas}
+                grosor={4}
+                flechas
                 seleccionado={elegida}
                 onSeleccionar={(id) => {
                   setElegida((x) => (x === id ? null : id));
