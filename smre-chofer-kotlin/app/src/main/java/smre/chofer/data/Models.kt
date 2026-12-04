@@ -95,6 +95,10 @@ data class RutaZona(
     val via: List<Pair<Double, Double>>,
     val municipio: String? = null,
     val provincia: String? = null,
+    val origenTitulo: String = "Mi ubicación",
+    val origenDetalle: String = "Inicio de la ruta asignada",
+    /** Índice (en paradas) del recinto del notario, si está en la ruta. */
+    val miParada: Int? = null,
 )
 
 /** Evento de trazabilidad de maleta pendiente de envío (offline). */

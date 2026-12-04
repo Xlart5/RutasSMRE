@@ -714,91 +714,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cargandoRutaZona.value = true
             rutaZonaError.value = null
             try {
-                val reg = registro.value ?: store.registroActual() ?: run {
-                    rutaZonaError.value = "Completa tu registro para ver la ruta asignada."
+                // La ruta es la del vehículo asignado en la planificación del
+                // TED: sale del CDL y visita los recintos en el orden previsto.
+                val r = conToken { api.miViaje() }
+                val j = r.json()
+                if (!r.ok || j == null) {
+                    rutaZonaError.value = r.mensaje()
                     return@launch
                 }
-                val pos = ubicacionActual()
-                if (pos == null) {
-                    rutaZonaError.value =
-                        "Activa la ubicación del teléfono para calcular tu ruta."
+                val ruta = j.optJSONObject("ruta")
+                val cdl = ruta?.optJSONObject("cdl")
+                val cdlLat = cdl?.optDouble("lat")?.takeIf { it.isFinite() }
+                val cdlLon = cdl?.optDouble("lon")?.takeIf { it.isFinite() }
+                if (ruta == null || cdlLat == null || cdlLon == null) {
+                    rutaZonaError.value = "Todavía no tiene vehículo ni ruta asignados. " +
+                        "La ruta aparece cuando el TED confirma la planificación de rutas."
                     return@launch
                 }
-
-                // Catálogo de la zona: recintos del municipio registrado (en
-                // cualquier circunscripción) + los de su circunscripción como
-                // respaldo. Así Quillacollo, por ejemplo, no pierde recintos
-                // repartidos entre las circunscripciones 27 y 28.
-                val porMunicipio = api.listarRecintos(null, q = reg.municipio)
-                val porCircunscripcion = api.listarRecintos(reg.circunscripcion)
-                val catalogo = (maletaUi.value.recintos + porMunicipio + porCircunscripcion)
-                    .distinctBy { it.id }
-
-                val conGps = catalogo.filter {
-                    it.latitud != null && it.longitud != null &&
-                        it.latitud!!.isFinite() && it.longitud!!.isFinite()
+                val lista = ruta.optJSONArray("paradas")
+                var miParada: Int? = null
+                val paradas = (0 until (lista?.length() ?: 0)).mapNotNull { i ->
+                    val p = lista!!.getJSONObject(i)
+                    val la = p.optDouble("lat").takeIf { it.isFinite() } ?: return@mapNotNull null
+                    val lo = p.optDouble("lon").takeIf { it.isFinite() } ?: return@mapNotNull null
+                    val mia = p.optBoolean("esMiParada")
+                    val eta = if (p.isNull("etaMinutos")) null else p.optInt("etaMinutos")
+                    Lugar(
+                        id = p.optLong("orden"),
+                        codigo = if (mia) "Su parada" else eta?.let { "~$it min desde el CDL" } ?: "Parada",
+                        nombre = p.optString("recinto"),
+                        tipo = "recinto",
+                        latitud = la,
+                        longitud = lo,
+                        municipio = p.optString("municipio").takeIf { it.isNotBlank() && it != "null" },
+                    ).also { if (mia) miParada = i }
                 }
-
-                val texto = { valor: String? -> valor?.trim().orEmpty().lowercase() }
-                val porZona = conGps.filter { lugar ->
-                    val mun = texto(lugar.municipio)
-                    val prov = texto(lugar.provincia)
-                    val munReg = texto(reg.municipio)
-                    val provReg = texto(reg.provincia)
-                    (mun.isNotBlank() && mun == munReg) ||
-                        (prov.isNotBlank() && prov == provReg)
-                }
-
-                if (porZona.isEmpty()) {
-                    rutaZonaError.value =
-                        "No se pudieron cargar los recintos de ${reg.municipio}. " +
-                            "Revisa la conexión e inténtalo de nuevo."
-                    return@launch
-                }
-
-                val distanciaA: (Lugar) -> Double = { lugar ->
-                    distanciaMetros(pos.first, pos.second, lugar.latitud!!, lugar.longitud!!)
-                }
-                val recintosZona = porZona.sortedBy(distanciaA).take(60)
-
-                // Vecino más cercano desde la posición actual (máximo 3 paradas).
-                val paradas = mutableListOf<Lugar>()
-                var actual: Pair<Double, Double> = pos
-                repeat(3) {
-                    val siguiente = recintosZona
-                        .filter { it !in paradas }
-                        .minByOrNull {
-                            distanciaMetros(actual.first, actual.second, it.latitud!!, it.longitud!!)
-                        }
-                        ?: return@repeat
-                    paradas.add(siguiente)
-                    actual = siguiente.latitud!! to siguiente.longitud!!
-                }
-
-                val puntosRuta = listOf(pos) + paradas.map { it.latitud!! to it.longitud!! }
-                val traza = api.rutaPorPuntos(puntosRuta)
-                val via = if (traza.size > 1) {
-                    traza
-                } else {
-                    var ultimo: Pair<Double, Double> = pos
-                    buildList {
-                        paradas.forEach { parada ->
-                            val destino = parada.latitud!! to parada.longitud!!
-                            add(ultimo)
-                            add(destino)
-                            ultimo = destino
-                        }
-                    }
-                }
-
+                val puntos = listOf(cdlLat to cdlLon) + paradas.map { it.latitud!! to it.longitud!! }
+                val traza = api.rutaPorPuntos(puntos)
+                val placa = ruta.optJSONObject("vehiculo")?.optString("placa")?.takeIf { it.isNotBlank() && it != "null" }
                 rutaZona.value = RutaZona(
-                    origenLat = pos.first,
-                    origenLon = pos.second,
-                    recintosZona = recintosZona,
+                    origenLat = cdlLat,
+                    origenLon = cdlLon,
+                    recintosZona = paradas,
                     paradas = paradas,
-                    via = via,
-                    municipio = reg.municipio,
-                    provincia = reg.provincia,
+                    via = if (traza.size > 1) traza else puntos,
+                    municipio = placa?.let { "Vehículo $it" },
+                    provincia = null,
+                    origenTitulo = cdl.optString("nombre").ifBlank { "CDL" },
+                    origenDetalle = "Salida del vehículo",
+                    miParada = miParada,
                 )
             } finally {
                 cargandoRutaZona.value = false

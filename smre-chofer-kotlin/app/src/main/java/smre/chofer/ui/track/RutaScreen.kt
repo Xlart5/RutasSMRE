@@ -90,7 +90,7 @@ fun RutaScreen(vm: AppViewModel) {
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Buscando los recintos de tu municipio…",
+                            "Cargando la ruta de su vehículo…",
                             style = MaterialTheme.typography.bodySmall,
                             color = Muted,
                             textAlign = TextAlign.Center,
@@ -119,7 +119,7 @@ fun RutaScreen(vm: AppViewModel) {
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            error ?: "No se pudo calcular la ruta de tu zona.",
+                            error ?: "No se pudo cargar la ruta asignada.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Muted,
                             textAlign = TextAlign.Center,

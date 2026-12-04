@@ -58,6 +58,7 @@ import smre.chofer.ui.components.BotonSecundario
 import smre.chofer.ui.home.HomeScreen
 import smre.chofer.ui.recinto.VerificarRecintoScreen
 import smre.chofer.ui.viaje.MiViajeScreen
+import smre.chofer.ui.viaje.SubirMaletasScreen
 import smre.chofer.ui.cronologia.CronologiaScreen
 import smre.chofer.ui.maletas.MaletasScreen
 import smre.chofer.ui.onboarding.OnboardingScreen
@@ -102,6 +103,7 @@ fun RootScreen(vm: AppViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.INICIO.name) }
     var mostrarVerificacion by remember { mutableStateOf(false) }
     var mostrarViaje by remember { mutableStateOf(false) }
+    var mostrarSubir by remember { mutableStateOf(false) }
     var mostrarCronologia by remember { mutableStateOf(false) }
 
     LaunchedEffect(vm) {
@@ -152,6 +154,7 @@ fun RootScreen(vm: AppViewModel) {
                             onIrAAlertas = { tab = Tab.ALERTAS.name },
                             onVerificarRecinto = { mostrarVerificacion = true },
                             onMiViaje = { mostrarViaje = true },
+                            onSubirMaletas = { mostrarSubir = true },
                             onCronologia = { mostrarCronologia = true },
                         )
                         Tab.RECORRIDO -> TrackScreen(vm)
@@ -165,6 +168,10 @@ fun RootScreen(vm: AppViewModel) {
 
             if (mostrarViaje) {
                 MiViajeScreen(vm = vm, onCerrar = { mostrarViaje = false })
+            }
+
+            if (mostrarSubir) {
+                SubirMaletasScreen(vm = vm, onCerrar = { mostrarSubir = false })
             }
 
             if (mostrarCronologia) {

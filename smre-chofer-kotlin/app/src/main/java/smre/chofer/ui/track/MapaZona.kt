@@ -111,7 +111,7 @@ fun MapaZona(
                             mapa = mapa,
                             lat = la,
                             lon = lo,
-                            titulo = "${indice + 1}. ${lugar.nombre}",
+                            titulo = "${indice + 1}. ${lugar.nombre}" + if (indice == ruta.miParada) " (su recinto)" else "",
                             detalle = listOfNotNull(
                                 lugar.codigo,
                                 lugar.municipio ?: ruta.municipio,
@@ -126,8 +126,8 @@ fun MapaZona(
                             mapa = mapa,
                             lat = ruta.origenLat,
                             lon = ruta.origenLon,
-                            titulo = "Mi ubicación",
-                            detalle = "Inicio de la ruta asignada",
+                            titulo = ruta.origenTitulo,
+                            detalle = ruta.origenDetalle,
                             icono = pinOrigen(mapa.context),
                             anclaInferior = false,
                         )

@@ -94,6 +94,7 @@ fun HomeScreen(
     onIrAAlertas: () -> Unit,
     onVerificarRecinto: () -> Unit,
     onMiViaje: () -> Unit,
+    onSubirMaletas: () -> Unit,
     onCronologia: () -> Unit = {},
 ) {
     val reg by vm.registro.collectAsState()
@@ -216,14 +217,21 @@ fun HomeScreen(
             Separador()
             FilaMenu(
                 paso = 2,
-                titulo = "Mi viaje del día",
-                detalle = "Vehículo, ruta y escaneo de sus maletas",
-                onClick = onMiViaje,
+                titulo = "Subir maletas al bus",
+                detalle = "Escanee cada maleta al subirla a su vehículo",
+                onClick = onSubirMaletas,
                 destacado = true,
             )
             Separador()
             FilaMenu(
                 paso = 3,
+                titulo = "Mi viaje del día",
+                detalle = "Vehículo, ruta e inicio del recorrido",
+                onClick = onMiViaje,
+            )
+            Separador()
+            FilaMenu(
+                paso = 4,
                 titulo = "Mis maletas",
                 detalle = if (stats.maletasPendientes > 0) {
                     "${stats.maletasPendientes} movimientos por enviar"
