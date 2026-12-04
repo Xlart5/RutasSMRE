@@ -272,7 +272,6 @@ export default function RuteoPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 5</div>
           <h1 className="page-title">Generación de rutas</h1>
           <p className="page-sub">
             Cada notario viaja con todas sus maletas en el mismo vehículo. Primero se

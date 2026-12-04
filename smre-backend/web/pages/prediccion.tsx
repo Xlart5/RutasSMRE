@@ -229,7 +229,6 @@ export default function Prediccion() {
       <AppShell>
         <div className="page-head">
           <div>
-            <div className="eyebrow">Modelo predictivo</div>
             <h1 className="page-title">Maletas electorales necesarias</h1>
             <p className="page-sub">
               Regresión lineal sobre el histórico oficial de mesas de sufragio.

@@ -169,7 +169,6 @@ export default function Historial() {
         <aside className="hist-side">
           <div className="side-head">
             <div>
-              <div className="eyebrow">Auditoría</div>
               <h1 className="page-title">Historial</h1>
               <p className="page-sub">Reproduce y exporta recorridos registrados.</p>
             </div>

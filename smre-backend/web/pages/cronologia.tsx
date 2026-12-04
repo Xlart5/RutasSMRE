@@ -163,7 +163,6 @@ export default function CronologiaPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 7</div>
           <h1 className="page-title">Cronología del recorrido</h1>
           <p className="page-sub">
             El día de un notario en orden: dónde se detuvo, cuánto tiempo, por dónde

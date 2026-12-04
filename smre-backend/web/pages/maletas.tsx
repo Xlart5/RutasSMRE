@@ -610,7 +610,6 @@ export default function Maletas() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Trazabilidad electoral</div>
           <h1 className="page-title">Maletas electorales</h1>
           <p className="page-sub">
             Cadena completa con geocerca de 300 m: registro y salida del CDL, en

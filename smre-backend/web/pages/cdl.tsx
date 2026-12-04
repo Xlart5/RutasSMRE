@@ -197,8 +197,7 @@ export default function CdlPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">CDL · Líneas de despacho</div>
-          <h1 className="page-title">Escaneo del CDL</h1>
+          <h1 className="page-title">Despacho en CDL</h1>
           <p className="page-sub">
             Registro de maletas (armado) y despacho por línea. El escaneo se hace
             en los celulares de operador; aquí se ve todo lo que registran, con

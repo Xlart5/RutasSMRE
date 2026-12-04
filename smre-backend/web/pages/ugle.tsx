@@ -460,8 +460,7 @@ export default function UglePage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 4</div>
-          <h1 className="page-title">UGLE · Vehículos</h1>
+          <h1 className="page-title">Vehículos UGLE</h1>
           <p className="page-sub">
             Parque vehicular asignado por la UGLE. Al elegir el modelo se completan
             los pasajeros y el espacio de carga; con eso se estima cuántas maletas

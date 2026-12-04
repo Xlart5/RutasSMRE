@@ -1,174 +1,20 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NAVEGACION, buscarModulos, moduloActivo, type GrupoNav } from '../lib/navegacion';
+import {
+  IconBuscar,
+  IconCerrar,
+  IconEnter,
+  IconLuna,
+  IconMenu,
+  IconPanel,
+  IconSol,
+  IconoModulo,
+} from './Iconos';
 import UserMenu from './UserMenu';
 
-type NavItem = { href: string; label: string; icon: ReactNode };
-
-function IconLive() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" fill="currentColor" />
-      <path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity=".65" />
-    </svg>
-  );
-}
-function IconPeople() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="9" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.7.6 2.7 2.2 3 4.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" opacity=".7" />
-    </svg>
-  );
-}
-
-function IconBuilding() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 20V9l8-5 8 5v11" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <path d="M9 20v-5h6v5M3 20h18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="m9.5 10.5 1.8 1.8 3.4-3.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function IconBus() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="4" y="4" width="16" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M4 11h16M8 17v2.5M16 17v2.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <circle cx="8" cy="14" r="1" fill="currentColor" />
-      <circle cx="16" cy="14" r="1" fill="currentColor" />
-    </svg>
-  );
-}
-
-function IconHistory() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M3 4.5V9h4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M12 7.5V12l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function IconBox() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <path d="M4.3 7.3 12 11.5l7.7-4.2M12 11.5V21" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <path d="m8 5.2 8 4.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
-}
-function IconChart() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 19.5h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <rect x="5.5" y="11" width="3.4" height="6" rx="1" fill="currentColor" opacity=".85" />
-      <rect x="10.6" y="7" width="3.4" height="10" rx="1" fill="currentColor" />
-      <rect x="15.7" y="9.5" width="3.4" height="7.5" rx="1" fill="currentColor" opacity=".65" />
-      <path d="m5 7.5 4.2-2.6 3.5 2 5.3-3.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity=".8" />
-    </svg>
-  );
-}
-function IconTrend() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M3.5 17.5 9 11.8l3.4 3.1 7.6-8.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M15.5 6.5H20v4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M3.5 20.5h17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity=".55" />
-    </svg>
-  );
-}
-function IconRoute() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="5.5" cy="18.5" r="2.2" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="18.5" cy="5.5" r="2.2" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M7.7 18.5h5.1a3 3 0 0 0 0-6h-1.6a3 3 0 0 1 0-6h5.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-function IconWifi() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M2.5 8.5a14 14 0 0 1 19 0M5.5 12a9.5 9.5 0 0 1 13 0M8.5 15.5a5 5 0 0 1 7 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="12" cy="19" r="1.4" fill="currentColor" />
-    </svg>
-  );
-}
-function IconSun() {  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
-}
-function IconMoon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function IconMenu() {
-  return (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-    </svg>
-  );
-}
-function IconClose() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function Clock() {
-  const [hora, setHora] = useState('--:--:--');
-  useEffect(() => {
-    const tick = () =>
-      setHora(
-        new Date().toLocaleTimeString('es-BO', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        }),
-      );
-    tick();
-    const t = window.setInterval(tick, 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  return (
-    <span className="header-clock" title="Hora local del centro de mando">
-      <span className="header-clock__dot" />
-      <span className="tabular">{hora}</span>
-    </span>
-  );
-}
-
-const NAV: NavItem[] = [
-  { href: '/', label: 'En vivo', icon: <IconLive /> },
-  { href: '/notarios', label: 'Notarios', icon: <IconPeople /> },
-  { href: '/recintos', label: 'Recintos', icon: <IconBuilding /> },
-  { href: '/asignacion', label: 'Asignación', icon: <IconBox /> },
-  { href: '/ugle', label: 'UGLE', icon: <IconBus /> },
-  { href: '/ruteo', label: 'Generar rutas', icon: <IconRoute /> },
-  { href: '/despliegue', label: 'Despliegue', icon: <IconLive /> },
-  { href: '/cronologia', label: 'Cronología', icon: <IconHistory /> },
-  { href: '/historial', label: 'Historial', icon: <IconHistory /> },
-  { href: '/rutas', label: 'Rutas por responsable', icon: <IconRoute /> },
-  { href: '/maletas', label: 'Maletas', icon: <IconBox /> },
-  { href: '/cdl', label: 'CDL · Despacho', icon: <IconBox /> },
-  { href: '/prediccion', label: 'Predicción', icon: <IconTrend /> },
-  { href: '/conexion', label: 'Conexión móvil', icon: <IconWifi /> },
-];
+// ------------------------------------------------------------------ tema
 
 export function useTheme() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -194,18 +40,272 @@ export function useTheme() {
 
 export function ThemeButton({ className = '' }: { className?: string }) {
   const { theme, toggle } = useTheme();
+  const texto = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
   return (
-    <button
-      type="button"
-      className={`header-btn ${className}`}
-      onClick={toggle}
-      title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-      aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-    >
-      {theme === 'dark' ? <IconSun /> : <IconMoon />}
+    <button type="button" className={`tb-btn ${className}`} onClick={toggle} title={texto} aria-label={texto}>
+      {theme === 'dark' ? <IconSol /> : <IconLuna />}
     </button>
   );
 }
+
+// ----------------------------------------------------------------- reloj
+
+function Reloj() {
+  const [hora, setHora] = useState('--:--');
+  useEffect(() => {
+    const tick = () =>
+      setHora(new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false }));
+    tick();
+    const t = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <span className="tb-reloj" title="Hora del centro de monitoreo (Bolivia)">
+      <time className="tabular">{hora}</time>
+    </span>
+  );
+}
+
+// -------------------------------------------------------- barra lateral
+
+const esActivo = (pathname: string, href: string) =>
+  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+
+function Grupo({ grupo, pathname, rail }: { grupo: GrupoNav; pathname: string; rail: boolean }) {
+  const idTitulo = `nav-${grupo.id}`;
+  const lista = (
+    <ul className={`sb-lista ${grupo.secuencia ? 'sb-lista--pasos' : ''}`} aria-labelledby={idTitulo}>
+      {grupo.items.map((item, i) => {
+        const activo = esActivo(pathname, item.href);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              className={`sb-link ${activo ? 'is-activo' : ''}`}
+              aria-current={activo ? 'page' : undefined}
+              data-tip={rail ? item.titulo : undefined}
+            >
+              {grupo.secuencia ? (
+                <span className="sb-paso" aria-hidden="true">
+                  {i + 1}
+                </span>
+              ) : (
+                <span className="sb-icono">
+                  <IconoModulo nombre={item.icono} />
+                </span>
+              )}
+              <span className="sb-texto">
+                {grupo.secuencia && <span className="sr-only">Paso {i + 1}: </span>}
+                {item.titulo}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return (
+    <section className="sb-grupo">
+      <h2 id={idTitulo} className="sb-grupo__titulo">
+        {grupo.titulo}
+      </h2>
+      {lista}
+    </section>
+  );
+}
+
+function BarraLateral({
+  pathname,
+  rail,
+  cajon,
+  onAlternarRail,
+  onCerrar,
+  botonCerrarRef,
+}: {
+  pathname: string;
+  rail: boolean;
+  cajon?: boolean;
+  onAlternarRail?: () => void;
+  onCerrar?: () => void;
+  botonCerrarRef?: React.RefObject<HTMLButtonElement>;
+}) {
+  return (
+    <div className={`sidebar ${rail ? 'is-rail' : ''} ${cajon ? 'is-cajon' : ''}`}>
+      <div className="sb-cabeza">
+        <Link href="/" className="sb-marca" aria-label="SMRE · ir al mapa en vivo">
+          <span className="brand__mark" aria-hidden="true" />
+          <span className="sb-marca__texto">
+            <span className="sb-marca__nombre">SMRE</span>
+            <span className="sb-marca__sub">TED Cochabamba</span>
+          </span>
+        </Link>
+        {cajon && (
+          <button ref={botonCerrarRef} type="button" className="sb-boton" onClick={onCerrar} aria-label="Cerrar menú">
+            <IconCerrar />
+          </button>
+        )}
+      </div>
+
+      <nav className="sb-nav" aria-label="Módulos del sistema">
+        {NAVEGACION.map((g) => (
+          <Grupo key={g.id} grupo={g} pathname={pathname} rail={rail} />
+        ))}
+      </nav>
+
+      <div className="sb-pie">
+        <UserMenu />
+        {!cajon && (
+          <button
+            type="button"
+            className="sb-boton sb-boton--rail"
+            onClick={onAlternarRail}
+            aria-pressed={rail}
+            aria-label={rail ? 'Expandir el menú lateral' : 'Contraer el menú lateral'}
+            title={rail ? 'Expandir menú' : 'Contraer menú'}
+          >
+            <IconPanel />
+            <span className="sb-texto">Contraer menú</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------ buscador rápido
+
+function Buscador({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+  const router = useRouter();
+  const [texto, setTexto] = useState('');
+  const [indice, setIndice] = useState(0);
+  const campo = useRef<HTMLInputElement>(null);
+  const lista = useRef<HTMLUListElement>(null);
+  const resultados = useMemo(() => buscarModulos(texto), [texto]);
+
+  useEffect(() => {
+    if (!abierto) return;
+    setTexto('');
+    setIndice(0);
+    const previo = document.activeElement as HTMLElement | null;
+    window.setTimeout(() => campo.current?.focus(), 0);
+    return () => previo?.focus?.();
+  }, [abierto]);
+
+  useEffect(() => setIndice(0), [texto]);
+
+  useEffect(() => {
+    lista.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [indice]);
+
+  if (!abierto) return null;
+
+  const ir = (href: string) => {
+    onCerrar();
+    if (href !== router.pathname) router.push(href);
+  };
+
+  const teclas = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIndice((i) => Math.min(resultados.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIndice((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter' && resultados[indice]) {
+      e.preventDefault();
+      ir(resultados[indice].href);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      onCerrar();
+    } else if (e.key === 'Tab') {
+      // El foco se queda en el campo: la lista se recorre con las flechas.
+      e.preventDefault();
+    }
+  };
+
+  let grupoPrevio = '';
+  return (
+    <div className="cmdk-fondo" onMouseDown={onCerrar}>
+      <div
+        className="cmdk"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ir a un módulo"
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={teclas}
+      >
+        <div className="cmdk__campo">
+          <IconBuscar />
+          <input
+            ref={campo}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Ir a… (notarios, rutas, maletas)"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="cmdk-lista"
+            aria-autocomplete="list"
+            aria-activedescendant={resultados[indice] ? `cmdk-${indice}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <kbd>Esc</kbd>
+        </div>
+        <ul id="cmdk-lista" ref={lista} className="cmdk__lista" role="listbox" aria-label="Módulos">
+          {resultados.map((m, i) => {
+            const encabezado = !texto && m.grupo.id !== grupoPrevio ? m.grupo.titulo : null;
+            grupoPrevio = m.grupo.id;
+            const paso = m.grupo.secuencia ? m.grupo.items.findIndex((x) => x.href === m.href) + 1 : null;
+            return [
+              encabezado && (
+                <li key={`g-${m.grupo.id}`} role="presentation" className="cmdk__grupo">
+                  {encabezado}
+                </li>
+              ),
+              <li
+                key={m.href}
+                id={`cmdk-${i}`}
+                role="option"
+                aria-selected={i === indice}
+                className={`cmdk__item ${i === indice ? 'is-sel' : ''}`}
+                onMouseMove={() => setIndice(i)}
+                onClick={() => ir(m.href)}
+              >
+                <span className="cmdk__icono">{paso ? <span className="sb-paso">{paso}</span> : <IconoModulo nombre={m.icono} />}</span>
+                <span className="cmdk__texto">
+                  <span className="cmdk__titulo">{m.titulo}</span>
+                  <span className="cmdk__desc">{m.descripcion}</span>
+                </span>
+                {texto && <span className="cmdk__grupo-tag">{m.grupo.titulo}</span>}
+                {i === indice && (
+                  <span className="cmdk__enter" aria-hidden="true">
+                    <IconEnter />
+                  </span>
+                )}
+              </li>,
+            ];
+          })}
+          {!resultados.length && (
+            <li className="cmdk__vacio" role="presentation">
+              Ningún módulo coincide con “{texto}”. Pruebe con otra palabra, por ejemplo “rutas”.
+            </li>
+          )}
+        </ul>
+        <div className="cmdk__pie" aria-hidden="true">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> moverse
+          </span>
+          <span>
+            <kbd>Enter</kbd> abrir
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------- shell
 
 type Props = {
   children: ReactNode;
@@ -215,115 +315,151 @@ type Props = {
   bleed?: boolean;
 };
 
+const CLAVE_RAIL = 'smre_menu_contraido';
+
 export default function AppShell({ children, scroll = true, bleed = false }: Props) {
   const router = useRouter();
-  const [drawer, setDrawer] = useState(false);
+  const [cajon, setCajon] = useState(false);
+  const [rail, setRail] = useState(false);
+  const [buscador, setBuscador] = useState(false);
+  const [atajo, setAtajo] = useState('Ctrl K');
+  const cajonRef = useRef<HTMLElement>(null);
+  const cerrarRef = useRef<HTMLButtonElement>(null);
+  const hamburguesaRef = useRef<HTMLButtonElement>(null);
+  const actual = moduloActivo(router.pathname);
+
+  // Preferencia del menú contraído; por defecto contraído en pantallas medianas.
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem(CLAVE_RAIL);
+      setRail(guardado ? guardado === '1' : window.innerWidth < 1280);
+    } catch {
+      setRail(window.innerWidth < 1280);
+    }
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setAtajo('⌘ K');
+  }, []);
+
+  const alternarRail = () =>
+    setRail((r) => {
+      try {
+        localStorage.setItem(CLAVE_RAIL, r ? '0' : '1');
+      } catch {
+        /* sin almacenamiento */
+      }
+      return !r;
+    });
 
   useEffect(() => {
-    setDrawer(false);
+    setCajon(false);
+    setBuscador(false);
   }, [router.pathname]);
 
+  const cerrarCajon = useCallback(() => {
+    setCajon(false);
+    hamburguesaRef.current?.focus();
+  }, []);
+
+  // Cajón móvil: bloquea el fondo, enfoca "Cerrar" y responde a Escape.
   useEffect(() => {
-    document.body.style.overflow = drawer ? 'hidden' : '';
+    const el = cajonRef.current;
+    if (el) {
+      if (cajon) el.removeAttribute('inert');
+      else el.setAttribute('inert', '');
+    }
+    if (!cajon) return;
+    document.body.style.overflow = 'hidden';
+    cerrarRef.current?.focus();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && cerrarCajon();
+    window.addEventListener('keydown', esc);
     return () => {
       document.body.style.overflow = '';
+      window.removeEventListener('keydown', esc);
     };
-  }, [drawer]);
+  }, [cajon, cerrarCajon]);
 
-  const activo = (href: string) =>
-    href === '/' ? router.pathname === '/' : router.pathname.startsWith(href);
+  // Atajos: Ctrl/⌘+K abre el buscador; "/" también, si no se está escribiendo.
+  useEffect(() => {
+    const teclas = (e: KeyboardEvent) => {
+      const escribiendo = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]');
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setBuscador((b) => !b);
+      } else if (e.key === '/' && !escribiendo && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setBuscador(true);
+      }
+    };
+    window.addEventListener('keydown', teclas);
+    return () => window.removeEventListener('keydown', teclas);
+  }, []);
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <Link href="/" className="brand" aria-label="SMRE">
-          <span className="brand__mark" aria-hidden="true" />
-          <span className="brand__text">
-            <span className="brand__title">SMRE</span>
-          </span>
-        </Link>
+    <div className={`app-shell ${rail ? 'is-rail' : ''}`}>
+      <a href="#contenido" className="saltar">
+        Saltar al contenido
+      </a>
 
-        <nav className="nav" aria-label="Navegación principal">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`nav-link ${activo(item.href) ? 'active' : ''}`}
-              aria-current={activo(item.href) ? 'page' : undefined}
-            >
-              {item.icon}
-              {item.label}
-            </Link>
-          ))}
-          <Link className="nav-link" href="/grafana" aria-current={activo('/grafana') ? 'page' : undefined}>
-            <IconChart />
-            Analítica
-          </Link>
-        </nav>
+      <aside className="app-sidebar" aria-label="Menú principal">
+        <BarraLateral pathname={router.pathname} rail={rail} onAlternarRail={alternarRail} />
+      </aside>
 
-        <div className="header-actions">
-          <Clock />
-          <ThemeButton />
-          <UserMenu />
+      <div className="app-columna">
+        <header className="topbar">
           <button
+            ref={hamburguesaRef}
             type="button"
-            className="header-btn hamburger"
-            onClick={() => setDrawer(true)}
+            className="tb-btn tb-hamburguesa"
+            onClick={() => setCajon(true)}
             aria-label="Abrir menú"
-            aria-expanded={drawer}
+            aria-expanded={cajon}
+            aria-controls="menu-movil"
           >
             <IconMenu />
           </button>
-        </div>
-      </header>
 
-      <main className={`app-main ${scroll ? 'app-main--scroll' : ''}`}>
-        <div className={bleed ? 'bleed' : scroll ? 'page' : 'page page--flush'}>
-          {children}
-        </div>
-      </main>
+          <nav className="migas" aria-label="Ubicación">
+            {actual ? (
+              <ol>
+                <li className="migas__grupo">{actual.grupo.titulo}</li>
+                <li aria-current="page">{actual.titulo}</li>
+              </ol>
+            ) : (
+              <ol>
+                <li aria-current="page">SMRE</li>
+              </ol>
+            )}
+          </nav>
 
-      <div
-        className={`drawer-backdrop ${drawer ? 'open' : ''}`}
-        onClick={() => setDrawer(false)}
-        aria-hidden="true"
-      />
-      <aside className={`drawer ${drawer ? 'open' : ''}`} aria-label="Menú" aria-hidden={!drawer}>
-        <div className="drawer__head">
-          <span className="brand" style={{ color: 'var(--text)' }}>
-            <span className="brand__mark" aria-hidden="true" />
-            <span className="brand__text">
-              <span className="brand__title" style={{ color: 'var(--text)' }}>SMRE</span>
-            </span>
-          </span>
-          <button type="button" className="header-btn" style={{ color: 'var(--text)', borderColor: 'var(--border)', background: 'var(--surface-2)' }} onClick={() => setDrawer(false)} aria-label="Cerrar menú">
-            <IconClose />
-          </button>
-        </div>
-        <div className="drawer__nav">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`drawer__link ${activo(item.href) ? 'active' : ''}`}
-            >
-              {item.icon}
-              {item.label}
-            </Link>
-          ))}
-          <Link className="drawer__link" href="/grafana">
-            <IconChart />
-            Analítica
-          </Link>
-        </div>
-        <div className="divider" />
-        <UserMenu variant="drawer" />
-        <div className="drawer__foot">
-          <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
-            SMRE
+          <div className="tb-acciones">
+            <button type="button" className="tb-buscar" onClick={() => setBuscador(true)} aria-keyshortcuts="Control+K">
+              <IconBuscar />
+              <span className="tb-buscar__texto">Ir a un módulo</span>
+              <kbd>{atajo}</kbd>
+            </button>
+            <Reloj />
+            <ThemeButton />
           </div>
-        </div>
+        </header>
+
+        <main id="contenido" tabIndex={-1} className={`app-main ${scroll ? 'app-main--scroll' : ''}`}>
+          <div className={bleed ? 'bleed' : scroll ? 'page' : 'page page--flush'}>{children}</div>
+        </main>
+      </div>
+
+      <div className={`drawer-backdrop ${cajon ? 'open' : ''}`} onClick={cerrarCajon} aria-hidden="true" />
+      <aside
+        id="menu-movil"
+        ref={cajonRef}
+        className={`cajon ${cajon ? 'open' : ''}`}
+        aria-label="Menú"
+        aria-hidden={!cajon}
+        role="dialog"
+        aria-modal={cajon || undefined}
+      >
+        <BarraLateral pathname={router.pathname} rail={false} cajon onCerrar={cerrarCajon} botonCerrarRef={cerrarRef} />
       </aside>
+
+      <Buscador abierto={buscador} onCerrar={() => setBuscador(false)} />
     </div>
   );
 }

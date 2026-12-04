@@ -55,7 +55,6 @@ export default function Conexion() {
   return (
     <AppShell>
       <div className="page" style={{ maxWidth: 900 }}>
-        <div className="eyebrow">Soporte de campo</div>
         <h1 className="page-title">Conexión móvil</h1>
         <p className="page-sub">
           URL que debe configurar la app en <b>Perfil → Servidor del TED</b> para

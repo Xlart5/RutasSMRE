@@ -287,7 +287,6 @@ export default function RecintosPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 2</div>
           <h1 className="page-title">Verificación de recintos</h1>
           <p className="page-sub">
             Los notarios verifican su recinto en el lugar. Si no cumple, queda

@@ -261,7 +261,6 @@ export default function AsignacionPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 3</div>
           <h1 className="page-title">Asignación de maletas</h1>
           <p className="page-sub">
             Cada mesa es una maleta. Cada notario recibe de 3 a 6 mesas de un solo

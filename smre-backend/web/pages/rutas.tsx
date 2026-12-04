@@ -157,7 +157,6 @@ export default function Rutas() {
         <aside className="hist-side">
           <div className="side-head">
             <div>
-              <div className="eyebrow">Trazabilidad por celular</div>
               <h1 className="page-title">Rutas por responsable</h1>
               <p className="page-sub">
                 Cada traza corresponde al GPS de un dispositivo. Filtre por

@@ -239,7 +239,6 @@ export default function DesplieguePage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 6</div>
           <h1 className="page-title">Despliegue en vivo</h1>
           <p className="page-sub">
             Posición de cada notario y de cada vehículo. Rojo: separado de su vehículo

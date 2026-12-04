@@ -471,7 +471,6 @@ export default function NotariosPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flujo electoral · Paso 1</div>
           <h1 className="page-title">Notarios electorales</h1>
           <p className="page-sub">
             Registro de los notarios que llevan la app móvil: datos personales,
