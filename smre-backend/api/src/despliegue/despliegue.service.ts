@@ -365,6 +365,78 @@ export class DespliegueService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // ----------------------------------------------------------- rutas por zona
+
+  async rutasMapa(f: { ruta?: string; circunscripcion?: number; provincia?: string; municipio?: string }) {
+    // Zonas (circunscripción → provincia → municipio) con al menos una ruta activa.
+    const zonas = await this.db.pool.query(
+      `SELECT DISTINCT rc.circunscripcion, rc.provincia, rc.municipio
+       FROM rutas r
+       JOIN ruta_paradas p ON p.ruta_id = r.id
+       JOIN recintos rc ON rc.id = p.recinto_id
+       WHERE r.estado IN ('planificada', 'en_curso') AND r.vehiculo_id IS NOT NULL
+       ORDER BY 1, 2, 3`,
+    );
+    const hayFiltro = !!f.ruta || f.circunscripcion !== undefined || !!f.provincia || !!f.municipio;
+    if (!hayFiltro || (f.circunscripcion !== undefined && !Number.isFinite(f.circunscripcion))) {
+      return { zonas: zonas.rows, rutas: [] };
+    }
+
+    // Una ruta entra si alguna de sus paradas está en la zona elegida.
+    const r = await this.db.pool.query(
+      `SELECT r.id, r.codigo, r.estado, v.placa, v.marca || ' ' || v.modelo AS vehiculo,
+              ST_AsGeoJSON(ST_Simplify(r.geometria::geometry, 0.00002), 5) AS geojson,
+              COALESCE((
+                SELECT json_agg(json_build_object(
+                  'orden', p.orden, 'recintoId', p.recinto_id, 'codigo', rc.codigo, 'nombre', rc.nombre,
+                  'latitud', rc.latitud, 'longitud', rc.longitud, 'estado', p.estado,
+                  'circunscripcion', rc.circunscripcion, 'provincia', rc.provincia, 'municipio', rc.municipio
+                ) ORDER BY p.orden)
+                FROM ruta_paradas p JOIN recintos rc ON rc.id = p.recinto_id WHERE p.ruta_id = r.id
+              ), '[]'::json) AS paradas,
+              COALESCE((
+                SELECT json_agg(json_build_object(
+                  'choferId', n.chofer_id, 'nombre', n.nombres || ' ' || n.apellidos, 'recinto', nr.nombre
+                ) ORDER BY n.apellidos)
+                FROM notarios n LEFT JOIN recintos nr ON nr.id = n.recinto_id
+                WHERE n.ruta_id = r.id AND n.estado <> 'baja'
+              ), '[]'::json) AS notarios
+       FROM rutas r
+       LEFT JOIN vehiculos v ON v.id = r.vehiculo_id
+       WHERE (($4::uuid IS NOT NULL AND r.id = $4) OR ($4::uuid IS NULL
+         AND r.estado IN ('planificada', 'en_curso') AND r.vehiculo_id IS NOT NULL))
+         AND EXISTS (
+           SELECT 1 FROM ruta_paradas p JOIN recintos rc ON rc.id = p.recinto_id
+           WHERE p.ruta_id = r.id
+             AND ($1::int IS NULL OR rc.circunscripcion = $1)
+             AND ($2::text IS NULL OR rc.provincia = $2)
+             AND ($3::text IS NULL OR rc.municipio = $3))
+       ORDER BY v.placa
+       LIMIT 400`,
+      [f.circunscripcion ?? null, f.provincia ?? null, f.municipio ?? null, f.ruta ?? null],
+    );
+    return {
+      zonas: zonas.rows,
+      rutas: r.rows.map((x) => {
+        const g = x.geojson ? JSON.parse(x.geojson) : null;
+        return {
+          id: x.id,
+          codigo: x.codigo,
+          estado: x.estado,
+          placa: x.placa,
+          vehiculo: x.vehiculo,
+          geometria: Array.isArray(g?.coordinates) ? g.coordinates.map((c: number[]) => [c[1], c[0]]) : [],
+          paradas: (x.paradas ?? []).map((p: any) => ({
+            ...p,
+            latitud: Number(p.latitud),
+            longitud: Number(p.longitud),
+          })),
+          notarios: (x.notarios ?? []).filter((n: any) => n.choferId),
+        };
+      }),
+    };
+  }
+
   // ----------------------------------------------------------- apoyo
 
   private async notario(choferId: string) {

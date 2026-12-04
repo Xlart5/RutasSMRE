@@ -1298,7 +1298,7 @@ kbd {
 }
 .toolbar .input {
   flex: 1 1 240px;
-  min-width: 150px;
+  min-width: 120px;
 }
 .toolbar .select {
   flex: 0 1 190px;
@@ -4875,5 +4875,36 @@ span.contador-valor {
 .contador-nota {
   font-size: 13px;
   color: var(--text-3);
-  min-width: 150px;
+  min-width: 120px;
+}
+
+/* Mapa en vivo: aviso de la zona filtrada / ruta aislada */
+.map-zona {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  color: var(--text-1, inherit);
+  max-width: calc(100% - 24px);
+}
+.map-toolbar--desktop .select {
+  width: auto;
+  min-width: 120px;
+  max-width: 170px;
+}
+@media (max-width: 640px) {
+  .map-zona {
+    top: auto;
+    bottom: 150px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+  }
 }

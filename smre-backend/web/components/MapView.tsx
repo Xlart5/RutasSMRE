@@ -7,6 +7,7 @@ import { token } from '../lib/auth';
 import PlanRutaPanel from './PlanRutaPanel';
 import type { Prediccion, RutaPlan, RutaResumen } from './PlanRutaPanel';
 import PlanificarRutaModal from './PlanificarRutaModal';
+import { ajustarARuta, type LatLon } from '../lib/ajusteRuta';
 import type { Recinto } from './PlanificarRutaModal';
 
 type Punto = {
@@ -31,10 +32,35 @@ type Alerta = {
 };
 
 type Capa = {
-  halo: L.Polyline;
-  linea: L.Polyline;
+  /** Tramos del recorrido (ajustados a la ruta y fuera de ruta). */
+  grupo: L.LayerGroup;
   marcador: L.Marker;
+  /** Puntos GPS tal cual llegaron, en orden. */
+  crudos: LatLon[];
+  color: string;
 };
+
+type Zona = { circunscripcion: number | null; provincia: string | null; municipio: string | null };
+
+type RutaZona = {
+  id: string;
+  codigo: string;
+  estado: string;
+  placa: string | null;
+  vehiculo: string | null;
+  geometria: LatLon[];
+  paradas: { orden: number; nombre: string; codigo: string; latitud: number; longitud: number; municipio: string | null }[];
+  notarios: { choferId: string; nombre: string; recinto: string | null }[];
+};
+
+/**
+ * Colores del recorrido real: ni azul (la ruta planificada) ni rojo (fuera
+ * de ruta), para que se distinga sobre la ruta.
+ */
+const PALETA_RECORRIDO = ['#22c55e', '#f59e0b', '#06b6d4', '#a855f7', '#ec4899', '#84cc16'];
+
+/** Distancia a la ruta (m) dentro de la cual el recorrido se dibuja sobre ella. */
+const TOLERANCIA_RUTA_M = 50;
 
 const SEVERIDAD: Record<string, string> = {
   alta: 'var(--danger-500)',
@@ -56,7 +82,7 @@ const TIPO_ALERTA: Record<string, string> = {
   fuera_de_ruta: 'Fuera de ruta',
 };
 
-const PALETA = ['#2563eb', '#0ea5c6', '#c9a227', '#16a34a', '#dc2626', '#7c3aed', '#db2777', '#0891b2'];
+const PALETA = ['#2563eb', '#0ea5c6', '#c9a227', '#16a34a', '#0d9488', '#7c3aed', '#db2777', '#0891b2'];
 
 function IconBell({ off = false }: { off?: boolean }) {
   return (
@@ -142,7 +168,7 @@ function escaparHtml(s: string): string {
 function colorChofer(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return PALETA[h % PALETA.length];
+  return PALETA_RECORRIDO[h % PALETA_RECORRIDO.length];
 }
 
 function corto(id?: string): string {
@@ -174,6 +200,13 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
   const rendererRutaRef = useRef<L.SVG | null>(null);
   const rendererPredRef = useRef<L.SVG | null>(null);
   const ajusteRutaRef = useRef<string | null>(null);
+  const zonaLayerRef = useRef<L.LayerGroup | null>(null);
+  /** Ruta planificada de cada chofer, para ajustar su recorrido. */
+  const rutaDeChoferRef = useRef<Map<string, LatLon[]>>(new Map());
+  /** Choferes visibles (null = todos). */
+  const visiblesRef = useRef<Set<string> | null>(null);
+  const pendientesRef = useRef<Set<string>>(new Set());
+  const rafRef = useRef(0);
 
   const [estado, setEstado] = useState<'conectando' | 'conectado' | 'desconectado'>('conectando');
   const [total, setTotal] = useState(0);
@@ -196,6 +229,13 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
   );
   const [plannerAbierto, setPlannerAbierto] = useState(false);
   const [recintos, setRecintos] = useState<Recinto[]>([]);
+  const [zonas, setZonas] = useState<Zona[]>([]);
+  const [fCirc, setFCirc] = useState('');
+  const [fProv, setFProv] = useState('');
+  const [fMun, setFMun] = useState('');
+  const [rutasZona, setRutasZona] = useState<RutaZona[]>([]);
+  const [rutaPlanZona, setRutaPlanZona] = useState<RutaZona | null>(null);
+  const hayFiltroZona = !!(fCirc || fProv || fMun);
 
   const beep = useCallback(() => {
     if (!sonidoRef.current) return;
@@ -243,6 +283,8 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     mapa.createPane('rutaPane').style.zIndex = '405';
     mapa.createPane('predPane').style.zIndex = '415';
     mapa.createPane('paradaPane').style.zIndex = '425';
+    // El recorrido real va sobre la ruta planificada (al ajustarse, coincide con ella).
+    mapa.createPane('recorridoPane').style.zIndex = '410';
 
     rendererRutaRef.current = L.svg({ pane: 'rutaPane' });
     rendererPredRef.current = L.svg({ pane: 'predPane' });
@@ -265,6 +307,9 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       ro.disconnect();
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+      pendientesRef.current.clear();
       mapa.remove();
       mapaRef.current = null;
       capasRef.current.clear();
@@ -273,7 +318,62 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
   }, []);
 
   /**
-   * Dibuja un punto recibido por WebSocket o cargado del historial.
+   * Redibuja el recorrido de un chofer. Si se conoce su ruta planificada, los
+   * puntos cercanos se ajustan a ella (el GPS zigzaguea) y los tramos donde se
+   * alejó se pintan en rojo como "fuera de ruta".
+   */
+  const redibujar = useCallback((clave: string) => {
+    const mapa = mapaRef.current;
+    const capa = capasRef.current.get(clave);
+    if (!mapa || !capa) return;
+    const visibles = visiblesRef.current;
+    if (visibles && !visibles.has(clave)) {
+      capa.grupo.remove();
+      capa.marcador.remove();
+      return;
+    }
+    if (!mapa.hasLayer(capa.grupo)) capa.grupo.addTo(mapa);
+    if (!mapa.hasLayer(capa.marcador)) capa.marcador.addTo(mapa);
+    capa.grupo.clearLayers();
+
+    const ruta = rutaDeChoferRef.current.get(clave);
+    const tramos = ruta
+      ? ajustarARuta(capa.crudos, ruta, { toleranciaM: TOLERANCIA_RUTA_M })
+      : [{ tipo: 'ruta' as const, puntos: capa.crudos }];
+    for (const t of tramos) {
+      if (t.puntos.length < 2) continue;
+      if (t.tipo === 'ruta') {
+        L.polyline(t.puntos, { pane: 'recorridoPane', color: capa.color, weight: 12, opacity: 0.16, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
+        L.polyline(t.puntos, { pane: 'recorridoPane', color: capa.color, weight: 4, opacity: 0.92, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
+      } else {
+        L.polyline(t.puntos, { pane: 'recorridoPane', color: '#dc2626', weight: 12, opacity: 0.18, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(capa.grupo);
+        L.polyline(t.puntos, { pane: 'recorridoPane', color: '#dc2626', weight: 4, opacity: 0.95, dashArray: '8 6', lineJoin: 'round', lineCap: 'round' })
+          .bindTooltip(`<b>Fuera de ruta</b><br/>Se alejó hasta ${t.maxDistanciaM} m de la ruta asignada`, { sticky: true })
+          .addTo(capa.grupo);
+      }
+    }
+    // El marcador va sobre la ruta si el último tramo sigue en ella.
+    const ultimo = tramos[tramos.length - 1];
+    const enRuta = ruta && ultimo?.tipo === 'ruta' && ultimo.puntos.length > 0;
+    const pos = enRuta ? ultimo.puntos[ultimo.puntos.length - 1] : capa.crudos[capa.crudos.length - 1];
+    if (pos) capa.marcador.setLatLng(pos);
+  }, []);
+
+  /** Agrupa los redibujos en un cuadro de animación (el historial trae miles de puntos). */
+  const programarRedibujo = useCallback((clave?: string) => {
+    if (clave) pendientesRef.current.add(clave);
+    else capasRef.current.forEach((_c, k) => pendientesRef.current.add(k));
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const claves = Array.from(pendientesRef.current);
+      pendientesRef.current.clear();
+      claves.forEach((k) => redibujar(k));
+    });
+  }, [redibujar]);
+
+  /**
+   * Agrega un punto recibido por WebSocket o cargado del historial.
    * `event_id` evita duplicar el mismo punto si llega por las dos vías.
    */
   const procesarPunto = useCallback((p: Punto, moverMapa = true) => {
@@ -285,25 +385,11 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     if (claveEvento) vistosRef.current.add(claveEvento);
 
     const clave = p.chofer_id || 'sin-chofer';
-    const color = colorChofer(clave);
     let capa = capasRef.current.get(clave);
 
     if (!capa) {
-      const halo = L.polyline([], {
-        color,
-        weight: 12,
-        opacity: 0.16,
-        lineJoin: 'round',
-        lineCap: 'round',
-        interactive: false,
-      }).addTo(actual);
-      const linea = L.polyline([], {
-        color,
-        weight: 4,
-        opacity: 0.92,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }).addTo(actual);
+      const color = colorChofer(clave);
+      const grupo = L.layerGroup().addTo(actual);
       const marcador = L.marker([p.latitud, p.longitud], {
         icon: L.divIcon({
           className: 'live-marker-wrap',
@@ -317,25 +403,25 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
         direction: 'top',
         offset: [0, -12],
       });
-      capa = { halo, linea, marcador };
+      capa = { grupo, marcador, crudos: [], color };
       capasRef.current.set(clave, capa);
       setChoferes(capasRef.current.size);
     }
 
-    const punto: [number, number] = [p.latitud, p.longitud];
-    capa.halo.addLatLng(punto);
-    capa.linea.addLatLng(punto);
-    capa.marcador.setLatLng(punto);
+    const punto: LatLon = [p.latitud, p.longitud];
+    capa.crudos.push(punto);
     capa.marcador.setTooltipContent(
       `Chofer ${corto(p.chofer_id)} · ${(p.velocidad_kmh ?? 0).toFixed(0)} km/h`,
     );
+    programarRedibujo(clave);
 
-    if (moverMapa && seguirRef.current) {
+    const visible = !visiblesRef.current || visiblesRef.current.has(clave);
+    if (moverMapa && seguirRef.current && visible) {
       actual.panTo(punto, { animate: true, duration: 0.35, easeLinearity: 0.35 });
     }
     setUltimo(p);
     setTotal((t) => t + 1);
-  }, []);
+  }, [programarRedibujo]);
 
   // Backfill: el panel debe mostrar la última posición conocida aunque el
   // teléfono no esté enviando puntos en este momento (rastreo detenido).
@@ -402,6 +488,120 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
       .then((data: Alerta[]) => setAlertas(Array.isArray(data) ? data : []))
       .catch(() => {});
   }, []);
+
+  // Zonas con rutas (circunscripción → provincia → municipio)
+  useEffect(() => {
+    apiFetch('/despliegue/rutas-mapa')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.zonas)) setZonas(d.zonas);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Rutas de los vehículos que pasan por la zona elegida
+  useEffect(() => {
+    if (!hayFiltroZona) {
+      setRutasZona([]);
+      return;
+    }
+    let vivo = true;
+    const q = new URLSearchParams();
+    if (fCirc) q.set('circunscripcion', fCirc);
+    if (fProv) q.set('provincia', fProv);
+    if (fMun) q.set('municipio', fMun);
+    const cargar = () =>
+      apiFetch(`/despliegue/rutas-mapa?${q}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (vivo && d && Array.isArray(d.rutas)) setRutasZona(d.rutas);
+        })
+        .catch(() => {});
+    void cargar();
+    const t = window.setInterval(() => void cargar(), 60_000);
+    return () => {
+      vivo = false;
+      window.clearInterval(t);
+    };
+  }, [fCirc, fProv, fMun, hayFiltroZona]);
+
+  // Notarios y trazado de la ruta abierta en el panel (para ajustar su recorrido)
+  useEffect(() => {
+    if (!planRutaId) {
+      setRutaPlanZona(null);
+      return;
+    }
+    let vivo = true;
+    apiFetch(`/despliegue/rutas-mapa?ruta=${planRutaId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (vivo) setRutaPlanZona(d?.rutas?.[0] ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [planRutaId]);
+
+  // Qué choferes se ven y contra qué ruta se ajusta el recorrido de cada uno
+  useEffect(() => {
+    const porChofer = new Map<string, LatLon[]>();
+    for (const r of [...rutasZona, ...(rutaPlanZona ? [rutaPlanZona] : [])]) {
+      if (r.geometria.length < 2) continue;
+      for (const n of r.notarios) porChofer.set(n.choferId, r.geometria);
+    }
+    rutaDeChoferRef.current = porChofer;
+    if (hayFiltroZona) {
+      const rutasVisibles = planRutaId ? rutasZona.filter((r) => r.id === planRutaId) : rutasZona;
+      const lista = rutasVisibles.length ? rutasVisibles : rutaPlanZona ? [rutaPlanZona] : [];
+      visiblesRef.current = new Set(lista.flatMap((r) => r.notarios.map((n) => n.choferId)));
+    } else if (planRutaId && rutaPlanZona) {
+      visiblesRef.current = new Set(rutaPlanZona.notarios.map((n) => n.choferId));
+    } else {
+      visiblesRef.current = null;
+    }
+    programarRedibujo();
+  }, [rutasZona, rutaPlanZona, planRutaId, hayFiltroZona, programarRedibujo]);
+
+  // Dibuja las rutas de la zona. Al hacer clic en una, queda solo esa.
+  useEffect(() => {
+    const mapa = mapaRef.current;
+    zonaLayerRef.current?.remove();
+    zonaLayerRef.current = null;
+    if (!mapa || !hayFiltroZona || planRutaId || rutasZona.length === 0) return;
+    const grupo = L.layerGroup().addTo(mapa);
+    rutasZona.forEach((r, i) => {
+      if (r.geometria.length < 2) return;
+      const color = PALETA[i % PALETA.length];
+      const detalle =
+        `<b>${escaparHtml(r.placa ?? r.codigo)}</b> · ${r.paradas.length} parada${r.paradas.length === 1 ? '' : 's'}<br/>` +
+        r.paradas.map((p) => `${p.orden}. ${escaparHtml(p.nombre)}`).join('<br/>') +
+        '<br/><i>Clic para ver solo esta ruta</i>';
+      L.polyline(r.geometria, { pane: 'rutaPane', color: '#ffffff', weight: 8, opacity: 0.85, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(grupo);
+      L.polyline(r.geometria, { pane: 'rutaPane', color, weight: 4.5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' })
+        .bindTooltip(detalle, { sticky: true })
+        .on('click', () => aislarRuta(r.id))
+        .addTo(grupo);
+      // Línea invisible más ancha: facilita el clic sobre la ruta.
+      L.polyline(r.geometria, { pane: 'rutaPane', color, weight: 16, opacity: 0, interactive: true })
+        .on('click', () => aislarRuta(r.id))
+        .addTo(grupo);
+      for (const p of r.paradas) {
+        L.circleMarker([p.latitud, p.longitud], { pane: 'paradaPane', radius: 6, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 1 })
+          .bindTooltip(`<b>${p.orden}. ${escaparHtml(p.nombre)}</b><br/>${escaparHtml(r.placa ?? r.codigo)}`, { direction: 'top' })
+          .on('click', () => aislarRuta(r.id))
+          .addTo(grupo);
+      }
+    });
+    zonaLayerRef.current = grupo;
+    const todos = rutasZona.flatMap((r) => r.geometria);
+    if (todos.length > 1) {
+      seguirRef.current = false;
+      setSeguir(false);
+      mapa.fitBounds(L.latLngBounds(todos), { padding: [60, 60], maxZoom: 15 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rutasZona, planRutaId, hayFiltroZona]);
 
   // Catálogo de recintos y rutas planificadas
   useEffect(() => {
@@ -535,31 +735,6 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     const grupo = L.layerGroup().addTo(mapa);
     const geo = plan.geometria;
 
-    // Sombra + calzada: la ruta se lee igual sobre calles claras u oscuras.
-    L.polyline(geo, {
-      pane: 'rutaPane',
-      renderer: rendererRutaRef.current ?? undefined,
-      color: '#0f172a',
-      weight: 13,
-      opacity: 0.2,
-      lineCap: 'round',
-      lineJoin: 'round',
-      smoothFactor: 0,
-      interactive: false,
-    }).addTo(grupo);
-
-    L.polyline(geo, {
-      pane: 'rutaPane',
-      renderer: rendererRutaRef.current ?? undefined,
-      color: '#ffffff',
-      weight: 10,
-      opacity: 0.95,
-      lineCap: 'round',
-      lineJoin: 'round',
-      smoothFactor: 0,
-      interactive: false,
-    }).addTo(grupo);
-
     // La geometría pasa por cada recinto: se corta en tramos para pintar
     // el trayecto recorrido, el próximo y los que faltan.
     const cortes: number[] = [];
@@ -578,6 +753,52 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
       }
       cortes.push(mejor);
       desde = mejor;
+    }
+    // Después de la última parada, el vehículo vuelve al CDL.
+    const finIda = cortes.length ? cortes[cortes.length - 1] : geo.length - 1;
+    const ida = geo.slice(0, finIda + 1);
+    const regreso = geo.slice(finIda);
+    const base = ida.length >= 2 ? ida : geo;
+
+    // Sombra + calzada: la ruta se lee igual sobre calles claras u oscuras.
+    L.polyline(base, {
+      pane: 'rutaPane',
+      renderer: rendererRutaRef.current ?? undefined,
+      color: '#0f172a',
+      weight: 13,
+      opacity: 0.2,
+      lineCap: 'round',
+      lineJoin: 'round',
+      smoothFactor: 0,
+      interactive: false,
+    }).addTo(grupo);
+
+    L.polyline(base, {
+      pane: 'rutaPane',
+      renderer: rendererRutaRef.current ?? undefined,
+      color: '#ffffff',
+      weight: 10,
+      opacity: 0.95,
+      lineCap: 'round',
+      lineJoin: 'round',
+      smoothFactor: 0,
+      interactive: false,
+    }).addTo(grupo);
+
+    if (cortes.length && regreso.length >= 2) {
+      L.polyline(regreso, {
+        pane: 'rutaPane',
+        renderer: rendererRutaRef.current ?? undefined,
+        color: '#94a3b8',
+        weight: 4,
+        opacity: 0.9,
+        dashArray: '2 9',
+        lineCap: 'round',
+        lineJoin: 'round',
+        smoothFactor: 0,
+      })
+        .bindTooltip('Regreso al CDL', { sticky: true })
+        .addTo(grupo);
     }
 
     const pintarTramo = (trozo: [number, number][], p?: any) => {
@@ -883,11 +1104,9 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     const mapa = mapaRef.current;
     if (!mapa) return;
     const puntos: [number, number][] = [];
-    capasRef.current.forEach((c) => {
-      c.linea.getLatLngs().forEach((ll) => {
-        const v = ll as L.LatLng;
-        puntos.push([v.lat, v.lng]);
-      });
+    capasRef.current.forEach((c, k) => {
+      if (visiblesRef.current && !visiblesRef.current.has(k)) return;
+      puntos.push(...c.crudos);
     });
     if (puntos.length === 0) {
       mapa.setView([-17.3895, -66.1568], 13);
@@ -900,8 +1119,7 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
 
   const limpiarCapas = () => {
     capasRef.current.forEach((c) => {
-      c.halo.remove();
-      c.linea.remove();
+      c.grupo.remove();
       c.marcador.remove();
     });
     capasRef.current.clear();
@@ -910,28 +1128,96 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
     setUltimo(null);
   };
 
-  const aplicarRuta = () => {
-    const id = rutaId.trim();
-    setRutaAplicada(id);
-    setPlanRutaId(id);
-    limpiarCapas();
-    setFiltroAbierto(false);
-    const socket = socketRef.current;
-    if (socket?.connected) {
-      if (id) socket.emit('suscribir', { rutaId: id });
-      else socket.emit('suscribir', {});
+  /** Al filtrar por zona se reciben todos los puntos y se filtra en el mapa. */
+  const cambiarZona = (circ: string, prov: string, mun: string) => {
+    setFCirc(circ);
+    setFProv(prov);
+    setFMun(mun);
+    setPlanRutaId('');
+    setRutaId('');
+    if (rutaAplicada) {
+      setRutaAplicada('');
+      limpiarCapas();
+      const socket = socketRef.current;
+      if (socket?.connected) socket.emit('suscribir', {});
     }
   };
 
-  const limpiarRuta = () => {
-    setRutaId('');
-    setRutaAplicada('');
-    setPlanRutaId('');
-    limpiarCapas();
+  const limpiarZona = () => {
+    cambiarZona('', '', '');
     setFiltroAbierto(false);
-    const socket = socketRef.current;
-    if (socket?.connected) socket.emit('suscribir', {});
   };
+
+  /** Clic en una ruta de la zona: queda solo esa (con sus paradas y su avance). */
+  const aislarRuta = (id: string) => {
+    setPlanRutaId(id);
+    setPlanAbierto(true);
+  };
+
+  const circunscripciones = Array.from(
+    new Set(zonas.map((z) => z.circunscripcion).filter((c): c is number => c != null)),
+  ).sort((a, b) => a - b);
+  const provincias = Array.from(
+    new Set(
+      zonas
+        .filter((z) => !fCirc || String(z.circunscripcion) === fCirc)
+        .map((z) => z.provincia)
+        .filter((p): p is string => !!p),
+    ),
+  ).sort((a, b) => a.localeCompare(b, 'es'));
+  const municipios = Array.from(
+    new Set(
+      zonas
+        .filter((z) => (!fCirc || String(z.circunscripcion) === fCirc) && (!fProv || z.provincia === fProv))
+        .map((z) => z.municipio)
+        .filter((m): m is string => !!m),
+    ),
+  ).sort((a, b) => a.localeCompare(b, 'es'));
+  const rutaAislada = hayFiltroZona && planRutaId ? rutasZona.find((r) => r.id === planRutaId) : null;
+
+  const filtrosZona = (
+    <>
+      <select
+        className="select"
+        value={fCirc}
+        onChange={(e) => cambiarZona(e.target.value, '', '')}
+        aria-label="Circunscripción"
+      >
+        <option value="">Todas las circunscripciones</option>
+        {circunscripciones.map((c) => (
+          <option key={c} value={String(c)}>
+            Circunscripción {c}
+          </option>
+        ))}
+      </select>
+      <select
+        className="select"
+        value={fProv}
+        onChange={(e) => cambiarZona(fCirc, e.target.value, '')}
+        aria-label="Provincia"
+      >
+        <option value="">Todas las provincias</option>
+        {provincias.map((p) => (
+          <option key={p} value={p}>
+            {p}
+          </option>
+        ))}
+      </select>
+      <select
+        className="select"
+        value={fMun}
+        onChange={(e) => cambiarZona(fCirc, fProv, e.target.value)}
+        aria-label="Municipio"
+      >
+        <option value="">Todos los municipios</option>
+        {municipios.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+    </>
+  );
 
   const seleccionarRutaPlan = (id: string) => {
     setPlanRutaId(id);
@@ -1034,19 +1320,12 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
 
       {/* Herramientas · escritorio */}
       <div className="map-toolbar map-toolbar--desktop">
-        <input
-          className="input"
-          value={rutaId}
-          onChange={(e) => setRutaId(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') aplicarRuta();
-          }}
-          placeholder="Filtrar por ruta (UUID)"
-          aria-label="Filtrar por ruta"
-        />
-        <button type="button" className="btn btn-primary" onClick={aplicarRuta}>
-          Filtrar
-        </button>
+        {filtrosZona}
+        {hayFiltroZona && (
+          <button type="button" className="btn btn-outline" onClick={limpiarZona}>
+            Limpiar
+          </button>
+        )}
         <button type="button" className="btn btn-outline" onClick={centrar} title="Ver todas las rutas">
           Centrar
         </button>
@@ -1097,9 +1376,9 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
           type="button"
           className={`btn btn-icon ${filtroAbierto ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setFiltroAbierto((v) => !v)}
-          aria-label="Filtrar por ruta"
+          aria-label="Filtrar por zona"
           aria-expanded={filtroAbierto}
-          title="Filtrar por ruta"
+          title="Filtrar por zona"
         >
           <IconFilter />
         </button>
@@ -1155,26 +1434,37 @@ export default function MapView({ rutaInicial }: { rutaInicial?: string }) {
 
       {filtroAbierto && (
         <div className="map-filter-pop glass">
-          <label className="field">
-            <span className="label">Filtrar por ruta</span>
-            <input
-              className="input"
-              value={rutaId}
-              onChange={(e) => setRutaId(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') aplicarRuta();
-              }}
-              placeholder="UUID de la ruta"
-            />
-          </label>
+          <span className="label">Filtrar por zona</span>
+          {filtrosZona}
           <div className="row">
-            <button type="button" className="btn btn-primary grow" onClick={aplicarRuta}>
-              Aplicar
+            <button type="button" className="btn btn-primary grow" onClick={() => setFiltroAbierto(false)}>
+              Listo
             </button>
-            <button type="button" className="btn btn-outline" onClick={limpiarRuta}>
+            <button type="button" className="btn btn-outline" onClick={limpiarZona}>
               Limpiar
             </button>
           </div>
+        </div>
+      )}
+
+      {hayFiltroZona && (
+        <div className="map-zona glass" role="status">
+          {rutaAislada ? (
+            <>
+              <span>
+                Solo la ruta <b>{rutaAislada.placa ?? rutaAislada.codigo}</b>
+              </span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPlanRutaId('')}>
+                Ver las {rutasZona.length} rutas de la zona
+              </button>
+            </>
+          ) : (
+            <span>
+              {rutasZona.length} ruta{rutasZona.length === 1 ? '' : 's'} en
+              {' '}{[fMun, fProv, fCirc && `circunscripción ${fCirc}`].filter(Boolean)[0]}
+              {rutasZona.length > 0 && ' · clic en una ruta para ver solo esa'}
+            </span>
+          )}
         </div>
       )}
 
