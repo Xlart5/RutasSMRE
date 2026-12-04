@@ -25,6 +25,8 @@ val Surface = Color(0xFFFFFFFF)
 val Ink = Color(0xFF101B2D)
 val Muted = Color(0xFF64748B)
 val Line = Color(0xFFE2E8F0)
+val LineStrong = Color(0xFFCBD5E1)
+val Ink2 = Color(0xFF334155)
 val Green = Color(0xFF15803D)
 val GreenSoft = Color(0xFFE8F5EC)
 val Red = Color(0xFFB91C1C)
@@ -101,7 +103,7 @@ private val SmreTypography = Typography(
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
+        fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     bodySmall = TextStyle(
@@ -119,24 +121,24 @@ private val SmreTypography = Typography(
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 0.1.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.4.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.1.sp,
     ),
 )
 
 private val SmreShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(30.dp),
 )
 

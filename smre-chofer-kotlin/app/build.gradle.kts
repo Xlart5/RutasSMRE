@@ -12,8 +12,8 @@ android {
         applicationId = "bo.gob.ted.smre_chofer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "2.2.6"
+        versionCode = 14
+        versionName = "2.3.0"
         resourceConfigurations += listOf("es", "en")
         // IP LAN de la PC donde corre el stack Docker. El celular debe estar en
         // la misma Wi-Fi; se puede cambiar en Perfil o leyendo "Conexión móvil"

@@ -732,7 +732,7 @@ private fun EstadoChip(estado: String) {
         "en_cdl" -> GreenSoft to Green
         else -> Color(0xFFF1F5F9) to Muted
     }
-    Etiqueta(etiquetaEstado(estado).uppercase(), fondo, color)
+    Etiqueta(etiquetaEstado(estado), fondo, color)
 }
 
 @Composable

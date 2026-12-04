@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -41,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +61,8 @@ import smre.chofer.ui.theme.GoldSoft
 import smre.chofer.ui.theme.Green
 import smre.chofer.ui.theme.GreenSoft
 import smre.chofer.ui.theme.Ink
+import smre.chofer.ui.theme.Ink2
+import smre.chofer.ui.theme.LineStrong
 import smre.chofer.ui.theme.Line
 import smre.chofer.ui.theme.Muted
 import smre.chofer.ui.theme.Navy
@@ -102,7 +108,7 @@ fun Tarjeta(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = color,
         border = androidx.compose.foundation.BorderStroke(1.dp, borde),
     ) {
@@ -117,15 +123,14 @@ fun SeccionTitulo(
     accion: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            texto.uppercase(Locale("es", "BO")),
-            style = MaterialTheme.typography.labelSmall,
-            color = Muted,
-            letterSpacing = 1.sp,
-            modifier = Modifier.weight(1f),
+            texto,
+            style = MaterialTheme.typography.titleMedium,
+            color = Ink2,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         accion?.invoke()
     }
@@ -151,7 +156,7 @@ fun Etiqueta(
         }
         Text(
             texto,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = colorTexto,
             fontWeight = FontWeight.SemiBold,
         )
@@ -183,7 +188,7 @@ fun Dato(
         )
         Text(
             etiqueta,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = Muted,
         )
     }
@@ -242,7 +247,7 @@ fun CampoTexto(
             isError = error != null,
             singleLine = lineas == 1,
             minLines = lineas,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (numerico) KeyboardType.Number else KeyboardType.Text,
                 imeAction = imeAction,
@@ -259,7 +264,7 @@ fun CampoTexto(
             },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Navy,
-                unfocusedBorderColor = Line,
+                unfocusedBorderColor = LineStrong,
                 focusedLabelColor = Navy,
                 cursorColor = Navy,
                 focusedContainerColor = Color.White,
@@ -288,9 +293,9 @@ fun CampoSeleccion(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(if (habilitado) Color.White else Color(0xFFF7F8FB))
-                    .border(1.dp, if (abierto) Navy else Line, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (abierto) Navy else LineStrong, RoundedCornerShape(12.dp))
                     .clickable(enabled = habilitado) { abierto = true }
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -349,9 +354,9 @@ fun BotonPrincipal(
     Surface(
         onClick = onClick,
         enabled = habilitado && !cargando,
-        modifier = modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = if (habilitado) color else Color(0xFFCBD5E1),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = if (habilitado) color else Color(0xFFE2E8F0),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -372,7 +377,8 @@ fun BotonPrincipal(
             Text(
                 texto,
                 style = MaterialTheme.typography.labelLarge,
-                color = colorTexto,
+                color = if (habilitado) colorTexto else Muted,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -390,10 +396,10 @@ fun BotonSecundario(
     Surface(
         onClick = onClick,
         enabled = habilitado,
-        modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Line),
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LineStrong),
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp),
@@ -425,7 +431,7 @@ fun Aviso(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(fondo)
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
@@ -450,14 +456,15 @@ fun Encabezado(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(bottom = 4.dp),
+            .padding(top = 12.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     titulo,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Navy,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Ink,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     subtitulo,
@@ -469,14 +476,7 @@ fun Encabezado(
                 Row(verticalAlignment = Alignment.CenterVertically, content = it)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Box(
-            Modifier
-                .width(46.dp)
-                .height(4.dp)
-                .clip(CircleShape)
-                .background(Gold),
-        )
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -502,4 +502,75 @@ fun Medidor(
                 .background(color),
         )
     }
+}
+
+/**
+ * Fila que lleva a otra pantalla: ícono (o número de paso), título, detalle y
+ * flecha. Alto mínimo de 56 dp para tocarla con comodidad en el campo.
+ */
+@Composable
+fun FilaMenu(
+    titulo: String,
+    detalle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icono: ImageVector? = null,
+    paso: Int? = null,
+    colorIcono: Color = Navy,
+    fondoIcono: Color = Color(0xFFF1F4F9),
+    destacado: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(if (paso != null) CircleShape else RoundedCornerShape(10.dp))
+                    .background(if (destacado) Gold else fondoIcono),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (paso != null) {
+                    Text(
+                        "$paso",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Navy,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else if (icono != null) {
+                    Icon(icono, null, tint = colorIcono, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium, color = Ink)
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = LineStrong,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/** Separador fino entre filas de una misma tarjeta. */
+@Composable
+fun Separador(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 54.dp)
+            .height(1.dp)
+            .background(Line),
+    )
 }

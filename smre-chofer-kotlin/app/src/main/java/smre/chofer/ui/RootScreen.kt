@@ -33,6 +33,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -155,7 +158,7 @@ fun RootScreen(vm: AppViewModel) {
         else -> {
             val seleccionada = Tab.entries.firstOrNull { it.name == tab } ?: Tab.INICIO
             Scaffold(
-                containerColor = Color(0xFFF4F6FA),
+                containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     BarraNavegacion(
@@ -275,46 +278,29 @@ private fun BarraNavegacion(
     seleccionada: Tab,
     onSeleccionar: (Tab) -> Unit,
 ) {
-    Surface(color = Color.White, shadowElevation = 12.dp) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(vertical = 8.dp, horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
+    Column {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+        NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
             TABS_NAVEGACION.forEach { item ->
-                val activo = item == seleccionada
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSeleccionar(item) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        item.icono,
-                        contentDescription = item.titulo,
-                        tint = if (activo) Navy else Muted,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        item.titulo,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (activo) Navy else Muted,
-                        fontWeight = if (activo) FontWeight.Bold else FontWeight.Normal,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Box(
-                        Modifier
-                            .width(if (activo) 18.dp else 0.dp)
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(Gold),
-                    )
-                }
+                NavigationBarItem(
+                    selected = item == seleccionada,
+                    onClick = { onSeleccionar(item) },
+                    icon = { Icon(item.icono, contentDescription = null) },
+                    label = {
+                        Text(
+                            item.titulo,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (item == seleccionada) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Navy,
+                        selectedTextColor = Navy,
+                        indicatorColor = GoldSoft,
+                        unselectedIconColor = Muted,
+                        unselectedTextColor = Muted,
+                    ),
+                )
             }
         }
     }

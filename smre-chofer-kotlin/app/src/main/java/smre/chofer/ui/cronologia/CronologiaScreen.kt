@@ -270,7 +270,7 @@ private fun Indicador(titulo: String, valor: String, modifier: Modifier) {
             .border(1.dp, Line, RoundedCornerShape(14.dp))
             .padding(10.dp),
     ) {
-        Text(titulo.uppercase(), style = MaterialTheme.typography.labelSmall, color = Muted)
+        Text(titulo, style = MaterialTheme.typography.labelMedium, color = Muted)
         Spacer(Modifier.height(2.dp))
         Text(valor, style = MaterialTheme.typography.titleSmall, color = Navy, fontWeight = FontWeight.Bold)
     }
