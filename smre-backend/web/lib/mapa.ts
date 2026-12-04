@@ -32,6 +32,8 @@ export type LineaMapa = {
   detalle?: string;
   /** Puntos intermedios (paradas de un recorrido). */
   via?: [number, number][];
+  /** Trazado por calles; sin él se une desde → via → hasta en línea recta. */
+  trazo?: [number, number][];
 };
 
 /** Color distinto para cada recorrido (ángulo dorado sobre el círculo de tonos). */

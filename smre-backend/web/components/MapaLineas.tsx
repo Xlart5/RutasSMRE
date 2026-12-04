@@ -62,7 +62,7 @@ export default function MapaLineas({ lineas, seleccionado, onSeleccionar, alto =
     const destinos = new Set<string>();
     for (const l of lineas) {
       const activo = l.id === seleccionado;
-      L.polyline([l.desde, ...(l.via ?? []), l.hasta], {
+      L.polyline(l.trazo?.length ? l.trazo : [l.desde, ...(l.via ?? []), l.hasta], {
         renderer,
         color: l.color,
         weight: activo ? 4 : 1.5,

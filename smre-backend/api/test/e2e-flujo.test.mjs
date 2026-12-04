@@ -212,6 +212,8 @@ test('7. generación de rutas: los notarios viajan con TODAS sus maletas', async
   const lote = await ok('GET', `/ruteo/lotes/${gen.loteId}`);
   const texto = JSON.stringify(lote);
   for (const n of e.notarios) assert.ok(texto.includes(n.id), 'cada notario aparece en el plan');
+  const trazos = await ok('GET', `/ruteo/lotes/${gen.loteId}/geometrias`);
+  assert.equal(typeof trazos, 'object', 'sin OSRM responde vacío y el mapa usa línea recta');
   await ok('POST', `/ruteo/lotes/${gen.loteId}/confirmar`, {});
   for (const n of e.notarios) {
     const viaje = await ok('GET', '/despliegue/mi-viaje', null, n.token);

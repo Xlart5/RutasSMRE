@@ -934,7 +934,7 @@ export class RutasService {
    * Geometría por calles con OSRM. Si `OSRM_URL` no está configurado o el
    * servicio falla, se usa la línea directa entre paradas.
    */
-  /** Pública: también la usa el ruteo masivo (fase 5) al confirmar. */
+  /** Pública: también la usa el ruteo masivo (fase 5) al ver y confirmar. */
   async rutaOsrm(
     puntos: Punto[],
   ): Promise<{ puntos: Punto[]; distanciaKm: number; duracionMin: number } | null> {
@@ -944,6 +944,24 @@ export class RutasService {
     const coords = puntos
       .map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`)
       .join(';');
+    // Las mismas paradas dan el mismo trazado: se reutiliza (ver la propuesta,
+    // moverla y confirmarla no repiten consultas al servidor de rutas).
+    const enCache = this.cacheOsrm.get(coords);
+    if (enCache) return enCache;
+    const r = await this.consultarOsrm(base, coords);
+    if (r) {
+      if (this.cacheOsrm.size >= 2000) this.cacheOsrm.delete(this.cacheOsrm.keys().next().value as string);
+      this.cacheOsrm.set(coords, r);
+    }
+    return r;
+  }
+
+  private readonly cacheOsrm = new Map<string, { puntos: Punto[]; distanciaKm: number; duracionMin: number }>();
+
+  private async consultarOsrm(
+    base: string,
+    coords: string,
+  ): Promise<{ puntos: Punto[]; distanciaKm: number; duracionMin: number } | null> {
     const url = `${base}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
 
     const ctrl = new AbortController();

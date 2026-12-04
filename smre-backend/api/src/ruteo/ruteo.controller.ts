@@ -36,6 +36,12 @@ export class RuteoController {
   }
 
   @Roles('admin', 'monitor')
+  @Get('lotes/:id/geometrias')
+  geometrias(@Param('id', ParseIntPipe) id: number) {
+    return this.ruteo.geometrias(id);
+  }
+
+  @Roles('admin', 'monitor')
   @Get('lotes/:id/export.csv')
   async exportar(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
     const csv = await this.ruteo.exportarCsv(id);

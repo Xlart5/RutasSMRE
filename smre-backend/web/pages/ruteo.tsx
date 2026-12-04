@@ -161,6 +161,7 @@ export default function RuteoPage() {
   const [elegida, setElegida] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
   const [q, setQ] = useState('');
+  const [trazos, setTrazos] = useState<Record<string, [number, number][]>>({});
 
   const cargarLote = useCallback(async (id: string | number) => {
     const r = await apiFetch(`/ruteo/lotes/${id}`);
@@ -227,6 +228,27 @@ export default function RuteoPage() {
     URL.revokeObjectURL(url);
   };
 
+  // Trazado por calles (OSRM): llega después del lote; mientras, línea recta.
+  const firmaRutas = lote ? `${lote.id}:${lote.rutas.map((r) => `${r.vehiculoId}-${r.paradas.map((p) => p.recinto?.codigo).join(',')}`).join('|')}` : '';
+  useEffect(() => {
+    if (!lote) {
+      setTrazos({});
+      return;
+    }
+    let vivo = true;
+    void apiFetch(`/ruteo/lotes/${lote.id}/geometrias`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((g) => {
+        if (vivo) setTrazos(g ?? {});
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+    // Solo cuando cambian las rutas o sus paradas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmaRutas]);
+
   const lineas = useMemo<LineaMapa[]>(
     () =>
       (lote?.rutas ?? [])
@@ -236,11 +258,12 @@ export default function RuteoPage() {
           desde: [lote!.cdl.lat, lote!.cdl.lon],
           via: r.paradas.map((p) => [p.recinto!.lat, p.recinto!.lon] as [number, number]),
           hasta: [lote!.cdl.lat, lote!.cdl.lon],
+          trazo: trazos[String(r.vehiculoId)],
           color: colorRuta(i),
           titulo: `${r.vehiculo.placa} · ${r.vehiculo.descripcion}`,
           detalle: `${r.paradas.length} paradas · ${r.notarios} notarios · ${r.maletas} maletas · ${r.distanciaKm} km`,
         })),
-    [lote],
+    [lote, trazos],
   );
 
   const rutasFiltradas = useMemo(() => {
@@ -362,8 +385,8 @@ export default function RuteoPage() {
                   Planificación #{lote.id} <span className={`badge ${ESTADO_LOTE[lote.estado].clase}`}>{ESTADO_LOTE[lote.estado].texto}</span>
                 </h2>
                 <div className="card-sub">
-                  Desde {lote.cdl.nombre} · {m.vehiculosLibres} vehículos libres · distancias por carretera estimadas
-                  (OSRM, si está configurado, se usa al confirmar).
+                  Desde {lote.cdl.nombre} · {m.vehiculosLibres} vehículos libres · el mapa sigue las calles; las distancias
+                  de la lista son estimadas y se recalculan por calle al confirmar.
                 </div>
               </div>
               <div className="toolbar" style={{ margin: 0 }}>

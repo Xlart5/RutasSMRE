@@ -200,6 +200,32 @@ export class RuteoService implements OnModuleInit {
     };
   }
 
+  /**
+   * Trazado por calles (OSRM) de cada ruta de la propuesta, para el mapa.
+   * Va aparte del lote para que la lista no espere al servidor de rutas.
+   * Las rutas sin trazado (OSRM caído o no configurado) no aparecen: el mapa
+   * las dibuja en línea recta.
+   */
+  async geometrias(id: number): Promise<Record<string, [number, number][]>> {
+    const lote = await this.obtenerLote(id);
+    const plan: Plan = lote.plan;
+    const datos = await this.datos(Number(lote.cdl_id), lote.parametros, plan);
+    const salida: Record<string, [number, number][]> = {};
+    for (let i = 0; i < plan.rutas.length; i += 6) {
+      await Promise.all(
+        plan.rutas.slice(i, i + 6).map(async (r) => {
+          const paradas = r.paradas.map((p) => datos.recintos.get(p.recintoId)).filter(Boolean) as Punto[];
+          if (paradas.length !== r.paradas.length) return;
+          const g = await this.rutas.rutaOsrm([datos.origen, ...paradas, datos.origen]);
+          if (g?.puntos?.length) {
+            salida[String(r.vehiculoId)] = g.puntos.map((p) => [Number(p.lat.toFixed(5)), Number(p.lon.toFixed(5))]);
+          }
+        }),
+      );
+    }
+    return salida;
+  }
+
   // ----------------------------------------------------------- ajustes
 
   /** Pasa un notario (con todas sus maletas) a otro vehículo, o lo deja sin ruta. */
