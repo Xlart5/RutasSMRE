@@ -71,6 +71,15 @@ class SmreApi(private val store: RegistroStore) {
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(40, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        // Hora del celular al enviar: el servidor la compara con la suya y
+        // corrige la hora de los puntos y escaneos si el reloj está mal.
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("X-Hora-Dispositivo", System.currentTimeMillis().toString())
+                    .build(),
+            )
+        }
         .build()
 
     private suspend fun base(): String =
@@ -367,10 +376,13 @@ class SmreApi(private val store: RegistroStore) {
         foto: File?,
         cdlId: Long? = null,
         transporte: String? = null,
+        capturadoEn: Long? = null,
     ): Respuesta = withContext(Dispatchers.IO) {
         try {
             val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("tipo", tipo)
+            // Hora real del escaneo: si se hizo sin señal, llega más tarde.
+            capturadoEn?.let { builder.addFormDataPart("capturadoEn", it.toString()) }
             lat?.let { builder.addFormDataPart("latitud", it.toString()) }
             lon?.let { builder.addFormDataPart("longitud", it.toString()) }
             recintoCodigo?.takeIf { it.isNotBlank() }

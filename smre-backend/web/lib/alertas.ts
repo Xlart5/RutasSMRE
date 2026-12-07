@@ -12,6 +12,12 @@ export const TIPO_ALERTA: Record<string, string> = {
   separado_del_vehiculo: 'Separado del vehículo',
   fuera_de_ruta: 'Fuera de ruta',
   sos: 'SOS',
+  salida_atrasada: 'Salida atrasada',
+  llegada_en_riesgo: 'Llegada en riesgo',
+  material_sin_llegar: 'Material sin llegar',
+  retorno_atrasado: 'Retorno atrasado',
+  reloj_desfasado: 'Reloj del celular desfasado',
+  escaneo_rechazado: 'Escaneo rechazado',
 };
 
 /** Color de cada severidad. */

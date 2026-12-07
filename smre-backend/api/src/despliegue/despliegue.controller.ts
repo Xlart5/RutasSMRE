@@ -1,12 +1,31 @@
-import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator';
 import { DespliegueService } from './despliegue.service';
 import { IniciarViajeDto } from './dto/despliegue.dto';
+import { ActualizarPlazosDto } from './dto/plazos.dto';
+import { PlazosService } from './plazos.service';
 
 /** Día de despliegue: app del notario y mapa en vivo del centro de monitoreo. */
 @Controller('despliegue')
 export class DespliegueController {
-  constructor(private readonly despliegue: DespliegueService) {}
+  constructor(
+    private readonly despliegue: DespliegueService,
+    private readonly plazos: PlazosService,
+  ) {}
+
+  /** Panel: plazos de la jornada y cuántas alertas de plazo están abiertas. */
+  @Roles('admin', 'monitor')
+  @Get('plazos')
+  obtenerPlazos() {
+    return this.plazos.obtener();
+  }
+
+  /** Panel: fija los límites de llegada y retorno y las tolerancias. */
+  @Roles('admin')
+  @Put('plazos')
+  actualizarPlazos(@Body() dto: ActualizarPlazosDto, @Req() req: any) {
+    return this.plazos.actualizar(dto, req.user?.preferred_username || 'sistema');
+  }
 
   /** App del notario: su vehículo, su ruta y sus maletas. */
   @Roles('chofer')

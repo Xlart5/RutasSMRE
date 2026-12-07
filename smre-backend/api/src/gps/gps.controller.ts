@@ -14,6 +14,7 @@ import {
 import { Roles } from '../auth/roles.decorator';
 import { RateLimit, RateLimitGuard } from '../auth/rate-limit.guard';
 import { GpsService } from './gps.service';
+import { desfaseReloj } from '../common/hora';
 import { PuntoGpsDto } from './dto/punto-gps.dto';
 import { PuntoGpsBatchDto } from './dto/punto-gps-batch.dto';
 
@@ -52,7 +53,7 @@ export class GpsController {
   @Post('punto')
   async punto(@Body() dto: PuntoGpsDto, @Req() req: any) {
     this.validarChofer(req, dto.choferId);
-    return this.gpsService.insertar(dto);
+    return this.gpsService.insertar(dto, desfaseReloj(req));
   }
 
   /** Recibe un lote de puntos acumulados offline */
@@ -64,7 +65,7 @@ export class GpsController {
     for (const punto of dto.puntos) {
       this.validarChofer(req, punto.choferId);
     }
-    return this.gpsService.insertarLote(dto.puntos);
+    return this.gpsService.insertarLote(dto.puntos, desfaseReloj(req));
   }
 
   /** Lista de rutas con actividad (selector de historial) */

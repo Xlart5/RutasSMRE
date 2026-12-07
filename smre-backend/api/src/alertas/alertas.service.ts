@@ -263,7 +263,10 @@ export class AlertasService {
               v.placa
        FROM alertas a
        LEFT JOIN notarios n ON n.chofer_id = a.chofer_id
-       LEFT JOIN recintos rc ON rc.id = n.recinto_id
+       -- Las alertas de plazos son de un recinto, no de un notario.
+       LEFT JOIN recintos rc ON rc.id = COALESCE(
+         n.recinto_id,
+         CASE WHEN a.metadata->>'recintoId' ~ '^[0-9]+$' THEN (a.metadata->>'recintoId')::bigint END)
        LEFT JOIN LATERAL (
          SELECT nombre, imei_ultimos FROM dispositivos
          WHERE chofer_id = a.chofer_id

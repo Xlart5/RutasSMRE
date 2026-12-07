@@ -144,6 +144,7 @@ object Catalogos {
         "SENAL_DEBIL" to "Señal GPS débil",
         "SIN_CONEXION" to "Sin conexión",
         "SOS" to "Emergencia / SOS",
+        "ESCANEO_RECHAZADO" to "Escaneo rechazado",
         "OBSERVACION" to "Observación",
     )
 

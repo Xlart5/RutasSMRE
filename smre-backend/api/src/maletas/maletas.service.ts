@@ -17,6 +17,18 @@ import { EventoMaletaDto } from './dto/evento-maleta.dto';
 import { RegistrarMaletaDto } from './dto/registrar-maleta.dto';
 import { ValidarQrDto } from './dto/validar-qr.dto';
 
+/**
+ * Hora con la que queda un evento en la bitácora. `valor` null = hora del
+ * servidor (escaneo en línea o sin hora creíble del celular).
+ */
+export type HoraEvento = {
+  valor: Date | null;
+  origen: 'servidor' | 'celular' | 'celular_corregida';
+  desfaseSegundos?: number;
+  capturadoEn?: string;
+  motivo?: string;
+};
+
 /** Radio de la geocerca: solo se avanza el estado dentro de este radio. */
 export const RADIO_GEOCERCA_M = 300;
 
@@ -1129,6 +1141,7 @@ export class MaletasService {
     actor: string,
     file?: Express.Multer.File,
     usuario?: any,
+    hora: HoraEvento = { valor: null, origen: 'servidor' },
   ): Promise<any> {
     const actual = await this.detalle(codigo);
     const ajena = await this.ajenaParaNotario(actual.id, usuario);
@@ -1304,6 +1317,12 @@ export class MaletasService {
       transporte: dto.transporte?.trim() || actual.transporte || null,
       archivoBytes: file?.size ?? null,
       almacenamiento: this.storage.driverActual,
+      hora: {
+        origen: hora.origen,
+        capturadoEn: hora.capturadoEn ?? null,
+        desfaseSegundos: hora.desfaseSegundos ?? null,
+        motivo: hora.motivo ?? null,
+      },
     };
 
     // Estado + evento en una sola transacción: no puede quedar estado nuevo
@@ -1326,7 +1345,7 @@ export class MaletasService {
       await cliente.query(
         `INSERT INTO maleta_eventos
            (maleta_id, tipo, estado_anterior, estado_nuevo, latitud, longitud,
-            posicion, actor, foto_key, foto_mime, observaciones, metadata)
+            posicion, actor, foto_key, foto_mime, observaciones, metadata, creado_en)
          VALUES ($1, $2, $3, $4,
                  $5::double precision, $6::double precision,
                  CASE WHEN $5::double precision IS NOT NULL
@@ -1336,7 +1355,11 @@ export class MaletasService {
                              4326
                            )::geography
                       ELSE NULL END,
-                 $7, $8, $9, $10, $11::jsonb)`,
+                 $7, $8, $9, $10, $11::jsonb,
+                 -- Hora real del escaneo; nunca antes del evento anterior de la
+                 -- maleta, para que la cadena se lea siempre en orden.
+                 GREATEST(COALESCE($12::timestamptz, now()),
+                          COALESCE((SELECT max(creado_en) FROM maleta_eventos WHERE maleta_id = $1), '-infinity'::timestamptz)))`,
         [
           actual.id,
           dto.tipo,
@@ -1349,6 +1372,7 @@ export class MaletasService {
           file?.mimetype ?? null,
           dto.observaciones?.trim() || null,
           JSON.stringify(metadata),
+          hora.valor ? hora.valor.toISOString() : null,
         ],
       );
 

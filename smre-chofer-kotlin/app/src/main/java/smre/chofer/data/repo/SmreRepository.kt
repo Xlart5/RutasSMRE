@@ -174,6 +174,7 @@ class SmreRepository(
                 recintoCodigo = e.recinto,
                 observaciones = e.observaciones,
                 foto = e.fotoPath?.let { File(it) },
+                capturadoEn = e.ts,
             )
             if (r.ok) {
                 db.marcarMaletaEnviada(e.id)
@@ -183,8 +184,17 @@ class SmreRepository(
             } else {
                 // 400/403/409: el evento ya no es válido (fuera de geocerca,
                 // estado desactualizado, etc.). Se descarta para no reintentar
-                // indefinidamente.
+                // indefinidamente, pero se avisa al notario y al TED: el
+                // escaneo se hizo sin señal y el notario cree que quedó.
                 db.eliminarMaletaPendiente(e.id)
+                val hora = java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(e.ts))
+                crearAlerta(
+                    tipo = "ESCANEO_RECHAZADO",
+                    mensaje = "El escaneo sin señal de la maleta ${e.codigo} (${hora}) fue rechazado al sincronizar: ${r.mensaje()}",
+                    severidad = "alta",
+                    lat = e.lat,
+                    lon = e.lon,
+                )
             }
         }
         enviados
@@ -260,6 +270,7 @@ class SmreRepository(
             foto = foto,
             cdlId = cdlId,
             transporte = transporte,
+            capturadoEn = evento.ts,
         )
         when {
             r.ok -> {

@@ -1176,6 +1176,14 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
     });
   }
 
+  if (ruta === '/despliegue/plazos') {
+    return responder({
+      limiteLlegada: null, limiteRetorno: null, toleranciaSalidaMin: 15, margenRiesgoMin: 30,
+      actualizadoPor: null, actualizadoEn: null,
+      alertasAbiertas: { salida_atrasada: 0, llegada_en_riesgo: 0, material_sin_llegar: 0, retorno_atrasado: 0 },
+    });
+  }
+
   if (ruta === '/demo/estado') return responder({ corrida: inicio(), ...(await puntosDemo(real)).estado });
 
   if (ruta === '/timeline/dispositivos') {

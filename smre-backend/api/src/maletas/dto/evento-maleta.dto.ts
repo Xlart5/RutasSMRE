@@ -59,4 +59,14 @@ export class EventoMaletaDto {
   @IsString()
   @Length(0, 500)
   observaciones?: string;
+
+  /**
+   * Hora real del escaneo según el celular (milisegundos Unix o ISO 8601).
+   * Un escaneo hecho sin señal se envía al recuperarla: sin este dato quedaría
+   * con la hora de la sincronización.
+   */
+  @IsOptional()
+  @IsString()
+  @Length(1, 40)
+  capturadoEn?: string;
 }

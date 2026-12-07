@@ -37,6 +37,9 @@ function nombreDispositivo(a: Alerta): string {
   if (a.notario) return a.notario;
   if (a.dispositivo) return a.dispositivo;
   if (a.chofer_id) return `Dispositivo ${a.chofer_id.slice(0, 8)}`;
+  // Alertas de plazos: son de un recinto o de un vehículo, no de un celular.
+  if (a.recinto) return `Recinto ${a.recinto}`;
+  if (a.placa) return `Vehículo ${a.placa}`;
   return 'Sin dispositivo';
 }
 

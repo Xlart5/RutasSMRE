@@ -2,10 +2,11 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import AppShell from '../components/AppShell';
+import PlazosJornada from '../components/PlazosJornada';
 import type { PuntoEnVivo } from '../components/MapaEnVivo';
 import { API_URL, apiFetch } from '../lib/api';
 import { demoActivo } from '../lib/demo';
-import { token } from '../lib/auth';
+import { claims, token } from '../lib/auth';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
 const MapaEnVivo = dynamic(() => import('../components/MapaEnVivo'), { ssr: false });
@@ -274,6 +275,8 @@ export default function DesplieguePage() {
         <Kpi etiqueta="Maletas en camino" valor={r?.maletas?.en_camino} color="var(--blue-600)" />
         <Kpi etiqueta="Maletas en recinto" valor={r?.maletas?.en_recinto} color="var(--ok-600)" />
       </section>
+
+      <PlazosJornada esAdmin={(claims()?.realm_access?.roles || []).includes('admin')} />
 
       <section className="card fade-up" style={{ marginTop: 16 }}>
         <div className="card-body stack">

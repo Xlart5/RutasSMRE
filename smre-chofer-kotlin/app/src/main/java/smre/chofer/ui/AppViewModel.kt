@@ -583,6 +583,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val v = conToken { api.validarQr(limpio, pos.first, pos.second) }
+            if (v.code == 0) {
+                // Sin señal (recintos rurales): se guarda con su hora real.
+                guardarEntregaSinSenal(limpio, pos)
+                return@launch
+            }
             val j = v.json()
             if (!v.ok || j == null) {
                 viajeUi.value = viajeUi.value.copy(trabajando = false, error = v.mensaje())
@@ -626,6 +631,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             cargarMiViaje()
         }
+    }
+
+    /**
+     * Escaneo en «Mis maletas» sin señal. La maleta debe figurar en el viaje
+     * descargado; su siguiente estado se deduce del último estado conocido. El
+     * evento queda en el celular con la hora y la posición del escaneo, y se
+     * envía solo al recuperar la señal: el servidor valida ahí la geocerca y,
+     * si lo rechaza, se avisa al notario y al TED.
+     */
+    private suspend fun guardarEntregaSinSenal(payload: String, pos: Pair<Double, Double>) {
+        val partes = payload.split('|')
+        val codigo = (if (partes.size == 3 && partes[0] == "SMRE1") partes[1] else payload).trim().uppercase()
+        val datos = viajeUi.value.datos
+        val conocida = (datos?.misMaletas.orEmpty() + datos?.maletas.orEmpty())
+            .firstOrNull { it.codigo.equals(codigo, ignoreCase = true) }
+        val siguiente = when (conocida?.estado) {
+            "en_camino" -> "llegada_recinto"
+            "en_recinto" -> "salida_recinto"
+            "en_retorno" -> "llegada_cdl"
+            else -> null
+        }
+        if (conocida == null || siguiente == null) {
+            viajeUi.value = viajeUi.value.copy(
+                trabajando = false,
+                error = if (conocida == null) "Sin señal y la maleta $codigo no figura en su viaje. Escanéela cuando tenga señal."
+                else "Sin señal: la maleta $codigo no tiene un paso pendiente que se pueda guardar sin conexión.",
+                ultimaEscaneada = null,
+            )
+            return
+        }
+        val r = repo.registrarEventoMaleta(
+            codigo = codigo,
+            tipo = siguiente,
+            lat = pos.first,
+            lon = pos.second,
+            recinto = null,
+            observaciones = null,
+            foto = null,
+        )
+        if (!r.pendiente && !r.ok) {
+            viajeUi.value = viajeUi.value.copy(trabajando = false, error = r.mensaje, ultimaEscaneada = null)
+            return
+        }
+        val nuevo = when (siguiente) {
+            "llegada_recinto" -> "en_recinto"
+            "salida_recinto" -> "en_retorno"
+            else -> "en_cdl"
+        }
+        val hora = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        fun actualizar(l: List<smre.chofer.data.MaletaViaje>) =
+            l.map { if (it.codigo.equals(codigo, ignoreCase = true)) it.copy(estado = nuevo) else it }
+        viajeUi.value = viajeUi.value.copy(
+            trabajando = false,
+            datos = datos?.copy(maletas = actualizar(datos.maletas), misMaletas = actualizar(datos.misMaletas)),
+            aviso = if (r.ok) "Maleta $codigo registrada." else
+                "Sin señal: la maleta $codigo quedó registrada a las $hora en el celular y se enviará sola al volver la señal.",
+            ultimaEscaneada = codigo,
+        )
     }
 
     /** Inicia el recorrido en el servidor y, si lo acepta, enciende el GPS. */

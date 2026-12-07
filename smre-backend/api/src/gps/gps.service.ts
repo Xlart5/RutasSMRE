@@ -3,6 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { AlertasService } from '../alertas/alertas.service';
 import { GpsGateway } from './gps.gateway';
 import { PuntoGpsDto } from './dto/punto-gps.dto';
+import { DESFASE_ALERTA_MS, DESFASE_TOLERADO_MS, validarHora } from '../common/hora';
 
 export interface FiltroHistorial {
   rutaId?: string;
@@ -43,8 +44,8 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Un punto suelto: se procesa como un lote de uno. */
-  async insertar(p: PuntoGpsDto) {
-    const r = await this.insertarLote([p]);
+  async insertar(p: PuntoGpsDto, desfaseMs = 0) {
+    const r = await this.insertarLote([p], desfaseMs);
     return r.resultados[0];
   }
 
@@ -55,17 +56,40 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
    *  - actualiza posiciones_actuales con el último punto de cada celular;
    *  - evalúa las alertas solo con ese último punto;
    *  - difunde a los paneles como máximo una posición cada 2 s por celular.
+   *
+   * La hora de cada punto se corrige con el desfase del reloj del celular
+   * (`desfaseMs`, ver common/hora.ts). Un punto con hora imposible (futura o
+   * de hace más de 7 días) se descarta: se responde como no aceptado para que
+   * la app no lo reenvíe y no congele la posición del notario en el mapa.
    */
-  async insertarLote(puntos: PuntoGpsDto[]) {
-    if (!puntos.length) return { recibidos: 0, resultados: [] };
+  async insertarLote(entrada: PuntoGpsDto[], desfaseMs = 0) {
+    if (!entrada.length) return { recibidos: 0, resultados: [] };
+    const ahora = Date.now();
+    const descartados = new Map<string, string>();
+    const puntos: PuntoGpsDto[] = [];
+    for (const p of entrada) {
+      const v = validarHora(p.timestampEvento, desfaseMs, ahora);
+      if (v.ok && v.hora) puntos.push({ ...p, timestampEvento: v.hora.toISOString() });
+      else descartados.set(p.eventId, v.motivo ?? 'hora_invalida');
+    }
+    if (descartados.size) {
+      this.logger.warn(`Se descartaron ${descartados.size} puntos GPS con hora imposible (desfase ${Math.round(desfaseMs / 1000)} s)`);
+    }
+    void this.revisarReloj(entrada[0].choferId, desfaseMs);
+    const desfaseS = desfaseMs ? Math.round(desfaseMs / 1000) : null;
+    const res = puntos.length ? await this.guardarPuntos(puntos, desfaseS) : { rows: [] as any[] };
+    return this.procesarInsertados(entrada, puntos, res.rows, descartados);
+  }
+
+  private guardarPuntos(puntos: PuntoGpsDto[], desfaseS: number | null) {
     const col = <T>(f: (p: PuntoGpsDto) => T) => puntos.map(f);
-    const res = await this.db.pool.query(
+    return this.db.pool.query(
       `INSERT INTO puntos_gps
          (event_id, chofer_id, ruta_id, dispositivo_id, posicion,
           latitud, longitud, velocidad_kmh, precision_metros,
-          bateria_pct, conectado, timestamp_evento)
+          bateria_pct, conectado, timestamp_evento, desfase_reloj_s)
        SELECT x.e, x.c, x.r, x.d, ST_SetSRID(ST_MakePoint(x.lon, x.lat), 4326)::geography,
-              x.lat, x.lon, x.v, x.pr, x.b, x.con, x.ts
+              x.lat, x.lon, x.v, x.pr, x.b, x.con, x.ts, $12::int
        FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::float8[], $6::float8[],
                    $7::float8[], $8::float8[], $9::int[], $10::bool[], $11::timestamptz[])
             AS x(e, c, r, d, lat, lon, v, pr, b, con, ts)
@@ -84,9 +108,18 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
         col((p) => (p.bateriaPct == null ? null : Math.round(p.bateriaPct))),
         col((p) => p.conectado ?? true),
         col((p) => p.timestampEvento),
+        desfaseS,
       ],
     );
-    const insertados = new Map<string, any>(res.rows.map((r) => [r.event_id, r] as [string, any]));
+  }
+
+  private async procesarInsertados(
+    entrada: PuntoGpsDto[],
+    puntos: PuntoGpsDto[],
+    filas: any[],
+    descartados: Map<string, string>,
+  ) {
+    const insertados = new Map<string, any>(filas.map((r) => [r.event_id, r] as [string, any]));
 
     // Último punto nuevo de cada celular.
     const ultimos = new Map<string, PuntoGpsDto>();
@@ -106,12 +139,50 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
     }
 
     return {
-      recibidos: puntos.length,
-      resultados: puntos.map((p) => {
+      recibidos: entrada.length,
+      descartados: descartados.size,
+      resultados: entrada.map((p) => {
+        const motivo = descartados.get(p.eventId);
+        if (motivo) return { aceptado: false, duplicado: false, id: null, motivo };
         const row = insertados.get(p.eventId);
         return { aceptado: true, duplicado: !row, id: row?.id ?? null };
       }),
     };
+  }
+
+  /**
+   * Reloj del celular: si está desfasado más de 5 minutos se avisa al centro
+   * de monitoreo (alerta reloj_desfasado) para que llamen al notario; la
+   * alerta se cierra sola cuando el celular vuelve a enviar con la hora bien.
+   */
+  private async revisarReloj(choferId: string, desfaseMs: number) {
+    try {
+      if (Math.abs(desfaseMs) >= DESFASE_ALERTA_MS) {
+        const min = Math.round(Math.abs(desfaseMs) / 60_000);
+        const sentido = desfaseMs > 0 ? 'atrasado' : 'adelantado';
+        const r = await this.db.pool.query(
+          `INSERT INTO alertas (tipo, severidad, chofer_id, ruta_id, mensaje, metadata)
+           SELECT 'reloj_desfasado', 'media', $1::uuid,
+                  (SELECT ruta_id FROM notarios WHERE chofer_id = $1::uuid LIMIT 1),
+                  $2, $3::jsonb
+           WHERE NOT EXISTS (SELECT 1 FROM alertas WHERE chofer_id = $1::uuid
+                             AND tipo = 'reloj_desfasado' AND estado = 'abierta')
+           RETURNING *`,
+          [choferId,
+            `El reloj del celular está ${sentido} ${min} min. Las horas se corrigen en el servidor, pero conviene que el notario active la hora automática.`,
+            JSON.stringify({ desfaseSegundos: Math.round(desfaseMs / 1000) })],
+        );
+        if (r.rows[0]) this.gateway.broadcastAlerta(r.rows[0]);
+      } else if (Math.abs(desfaseMs) <= DESFASE_TOLERADO_MS) {
+        await this.db.pool.query(
+          `UPDATE alertas SET estado = 'cerrada', resuelta_en = now()
+           WHERE chofer_id = $1::uuid AND tipo = 'reloj_desfasado' AND estado = 'abierta'`,
+          [choferId],
+        );
+      }
+    } catch (e: any) {
+      this.logger.warn(`No se pudo revisar el reloj del celular: ${e?.message}`);
+    }
   }
 
   /** Última posición por celular (para el mapa en vivo) y aviso por WebSocket. */
@@ -131,7 +202,10 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
            velocidad_kmh = EXCLUDED.velocidad_kmh, precision_m = EXCLUDED.precision_m,
            bateria_pct = EXCLUDED.bateria_pct, ts_evento = EXCLUDED.ts_evento,
            actualizado_en = now()
+         -- La posición vieja también se reemplaza si quedó "en el futuro" por un
+         -- reloj adelantado: si no, el notario quedaría congelado en el mapa.
          WHERE posiciones_actuales.ts_evento < EXCLUDED.ts_evento
+            OR posiciones_actuales.ts_evento > now() + interval '2 minutes'
          RETURNING chofer_id, notario_id, ruta_id, latitud, longitud, velocidad_kmh,
                    bateria_pct, ts_evento,
                    (SELECT circunscripcion FROM notarios WHERE id = notario_id) AS circunscripcion`,

@@ -16,9 +16,10 @@ import { Roles } from '../auth/roles.decorator';
 import { CrearMaletaDto } from './dto/crear-maleta.dto';
 import { CrearRecintoDto } from './dto/crear-recinto.dto';
 import { EventoMaletaDto } from './dto/evento-maleta.dto';
+import { desfaseReloj, validarHora } from '../common/hora';
 import { RegistrarMaletaDto } from './dto/registrar-maleta.dto';
 import { ValidarQrDto } from './dto/validar-qr.dto';
-import { MaletasService } from './maletas.service';
+import { HoraEvento, MaletasService } from './maletas.service';
 
 @Controller('maletas')
 export class MaletasController {
@@ -135,7 +136,26 @@ export class MaletasController {
       req.user?.preferred_username || 'sistema',
       foto,
       req.user,
+      this.horaDelEscaneo(dto, req),
     );
+  }
+
+  /**
+   * Hora real del escaneo: la que manda el celular, corregida con el desfase
+   * de su reloj. Si no la manda o es imposible, se usa la hora del servidor y
+   * queda anotado el motivo en la bitácora.
+   */
+  private horaDelEscaneo(dto: EventoMaletaDto, req: any): HoraEvento {
+    if (!dto.capturadoEn) return { valor: null, origen: 'servidor' };
+    const desfase = desfaseReloj(req);
+    const v = validarHora(dto.capturadoEn, desfase);
+    if (!v.ok || !v.hora) return { valor: null, origen: 'servidor', motivo: v.motivo, capturadoEn: dto.capturadoEn };
+    return {
+      valor: v.hora,
+      origen: v.corregida ? 'celular_corregida' : 'celular',
+      desfaseSegundos: desfase ? Math.round(desfase / 1000) : 0,
+      capturadoEn: dto.capturadoEn,
+    };
   }
 
   /** Descarga/visualiza el acta de entrega o recojo. */
