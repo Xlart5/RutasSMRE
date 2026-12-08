@@ -1,336 +1,162 @@
-# Guion de la defensa — SMRE
+# Guion de la defensa — SMRE (versión corta)
 
-**Duración total:** unos 20 minutos de exposición, más 2 o 3 minutos de demostración opcional.
-**Presentación:** «SMRE — Defensa del proyecto integrador», 17 diapositivas.
+**Duración total:** unos 11 minutos: 6 de exposición y 5 de demostración en vivo.
+**Presentación:** «SMRE — Defensa del proyecto integrador», 7 diapositivas.
 
 Cómo leer este guion:
-- El texto normal es **lo que dices**. No hace falta memorizarlo palabra por palabra: apréndete la idea de cada párrafo.
-- Las líneas en *cursiva entre corchetes* son **lo que haces**: señalar, pausar o cambiar de diapositiva.
-- Cada diapositiva tiene un tiempo aproximado. Si vas atrasado, en cada una se indica qué puedes acortar.
+- El texto normal es **lo que dices**. Apréndete la idea de cada párrafo, no las palabras exactas.
+- Las líneas en *cursiva entre corchetes* son **lo que haces**.
 
 | Bloque | Diapositivas | Tiempo |
 |---|---|---|
-| Apertura y problema | 1–3 | 4 min |
-| Objetivos y método | 4–5 | 3 min |
-| La solución | 6–11 | 8 min |
-| Seguridad, pruebas y costos | 12–14 | 3 min 30 s |
-| Cierre | 15–17 | 2 min |
+| Introducción | 1 | 30 s |
+| Planteamiento del problema | 2–3 | 2 min 30 s |
+| Objetivos | 4 | 1 min 30 s |
+| Conclusiones | 5 | 1 min |
+| Demostración del sistema | 6 | 5 min |
+| Cierre | 7 | 15 s |
+
+---
+
+## Antes de entrar
+
+- Abre **smre.site** en el navegador e inicia sesión **antes** de la defensa, para no escribir la contraseña frente al proyector.
+- Deja el **modo demostración** listo en otra pestaña, y pulsa «Reiniciar demo» justo antes de empezar, para que el despacho del CDL se vea desde el principio.
+- Ten el teléfono con la app del notario abierta y cargado.
 
 ---
 
 ## 1. Portada · 30 s
 
-*[Espera a que el tribunal indique que puedes comenzar. Mira al tribunal, no a la pantalla.]*
+*[Espera la indicación del tribunal. Mira al tribunal, no a la pantalla.]*
 
 Buenos días, señores miembros del tribunal. Mi nombre es Brayan Terceros Coca, estudiante de Ingeniería de Sistemas de la Universidad Franz Tamayo.
 
-Hoy presento mi proyecto integrador: el **Sistema de Monitoreo y Rutas Electorales**, al que llamaré SMRE. Es un sistema para planificar y seguir, incluso sin conexión, el traslado de las maletas electorales del Tribunal Electoral Departamental de Cochabamba.
-
-*[Pasa a la diapositiva 2.]*
+Presento el **Sistema de Monitoreo y Rutas Electorales**, el SMRE: un sistema para planificar y seguir, incluso sin conexión, el traslado de las maletas electorales del Tribunal Electoral Departamental de Cochabamba.
 
 ---
 
-## 2. El problema · 1 min 30 s
+## 2. El problema · 1 min 15 s
 
 Este proyecto nace de una experiencia real.
 
-En las **elecciones subnacionales de 2026**, el TED Cochabamba intentó monitorear el traslado del material electoral con un sistema de seguimiento parecido. Pero ese sistema tenía una falla de fondo: **no funcionaba sin conexión**.
+En las **elecciones subnacionales de 2026**, el TED Cochabamba usó un sistema de seguimiento que **no funcionaba sin conexión**.
 
-*[Señala la primera tarjeta.]*
-Primero, **se perdía la posición**. Cuando el vehículo entraba en una zona sin datos móviles, el GPS dejaba de transmitir y el centro de monitoreo ya no sabía dónde estaba.
+*[Una tarjeta por frase.]*
+- Cuando el vehículo entraba en una zona sin datos móviles, **se perdía la posición**.
+- **No se guardaba nada en el teléfono**: aunque la señal volviera, ese tramo se perdía para siempre.
+- Y **no había alertas** de paradas largas, señal débil o batería baja.
 
-*[Segunda tarjeta.]*
-Segundo, **no se guardaba nada en el teléfono**. Aunque la señal volviera, el recorrido de ese tramo se había perdido para siempre.
-
-*[Tercera tarjeta.]*
-Y tercero, **no había alertas**. Nadie avisaba de una parada larga, de una señal débil o de un teléfono a punto de apagarse.
-
-*[Pausa breve.]*
-Por esa deficiencia, **el Tribunal requirió un sistema que funcione sin conexión**. Y en las reuniones de trabajo se sumó una segunda necesidad: planificar la asignación de maletas y las rutas, que hasta entonces se hacían en hojas de cálculo.
-
-*[Pasa a la 3.]*
+Por eso el Tribunal requirió un sistema que funcione sin conexión. Y se sumó una segunda necesidad: **planificar** la asignación de maletas y las rutas, que se hacía en hojas de cálculo.
 
 ---
 
-## 3. Diagnóstico: Ishikawa · 2 min
+## 3. Diagnóstico: Ishikawa · 1 min 15 s
 
-Para entender el problema a fondo hice un diagnóstico con entrevistas y observación en el Centro de Cómputo Logístico, el CDL. Las causas las organicé en un diagrama de Ishikawa.
+Con entrevistas y observación en el Centro de Cómputo Logístico, el CDL, organicé las causas en un diagrama de Ishikawa.
 
-*[Señala el efecto, a la derecha del diagrama.]*
-El efecto es que **el traslado de las maletas no tenía una trazabilidad confiable** entre el CDL y los recintos.
+*[Señala el efecto, a la derecha.]*
+El efecto: **el traslado de las maletas no tenía una trazabilidad confiable**.
 
-Las causas se agrupan en cuatro dimensiones:
-
-- **Tecnología:** la cobertura móvil es irregular en zonas rurales y no existía una aplicación propia para quien lleva las maletas.
-- **Personal:** los notarios cambian en cada elección, así que la herramienta tiene que ser fácil de aprender.
-- **Método:** la asignación de maletas y las rutas se hacían a mano, en hojas de cálculo.
-- **Entorno:** hablamos de cerca de **1 400 notarios** y **837 recintos** repartidos en todo el departamento.
-
-*Si vas atrasado:* nombra solo las cuatro dimensiones sin explicar cada una.
-
-*[Pasa a la 4.]*
+Las causas, en cuatro dimensiones:
+- **Tecnología:** cobertura móvil irregular y ninguna aplicación propia.
+- **Personal:** los notarios cambian en cada elección; la herramienta debe ser fácil.
+- **Método:** asignación y rutas hechas a mano.
+- **Entorno:** cerca de **1 400 notarios** y **837 recintos** en todo el departamento.
 
 ---
 
 ## 4. Objetivos · 1 min 30 s
 
-A partir de ese diagnóstico, el objetivo general del proyecto es:
+El objetivo general es:
 
 *[Lee despacio, mirando al tribunal.]*
 **«Desarrollar un sistema de monitoreo en tiempo real, capaz de operar sin conexión, para planificar y controlar el traslado del material electoral del TED Cochabamba.»**
 
-Para cumplirlo me planteé seis objetivos específicos:
+Y seis objetivos específicos:
 
-*[Recorre las tarjetas de izquierda a derecha.]*
-Primero, **diagnosticar** el proceso logístico, que es lo que acabo de mostrar. Segundo, desarrollar las **aplicaciones móviles** del notario y del CDL, que registran el recorrido aun sin señal. Tercero, el **servidor** que recibe los datos y controla la cadena de custodia. Cuarto, la **planificación** automática de maletas, vehículos y rutas. Quinto, el **panel web** que muestra el despliegue en vivo con alertas. Y sexto, **validar** todo con pruebas.
-
-*[Pasa a la 5.]*
+*[Recorre las tarjetas.]*
+**Diagnosticar** el proceso, que es lo que acabo de mostrar; desarrollar las **aplicaciones móviles** del notario y del CDL, que registran el recorrido aun sin señal; el **servidor** que recibe los datos y controla la cadena de custodia; la **planificación** automática de maletas, vehículos y rutas; el **panel web** con el despliegue en vivo y alertas; y **validar** todo con pruebas.
 
 ---
 
-## 5. Metodología · 1 min 30 s
+## 5. Conclusiones · 1 min
 
-La investigación es **aplicada y tecnológica**, con alcance descriptivo y propositivo.
+**Los objetivos se cumplieron.** Destaco cuatro conclusiones:
 
-El diagnóstico fue no experimental y transversal; luego el desarrollo siguió un modelo **iterativo e incremental con Scrum**, en **siete sprints**.
-
-*[Señala la línea de sprints de izquierda a derecha.]*
-Empecé por la base: la infraestructura en contenedores y el GPS. Después el panel y la seguridad; luego las maletas con su código QR; la aplicación nativa con funcionamiento sin conexión; la planificación de asignación y rutas; el seguimiento del despliegue; y por último la publicación en **smre.site** con una auditoría de seguridad.
-
-*Si vas atrasado:* di solo «siete sprints, de la infraestructura a la publicación» y señala la línea.
-
-*[Pasa a la 6.]*
-
----
-
-## 6. La solución · 1 min 30 s
-
-La solución tiene **tres aplicaciones conectadas a un mismo servidor**.
-
-*[Primera tarjeta.]*
-La **app del notario**. Es quien viaja con las maletas. La app registra su ubicación aunque no haya señal, le permite escanear cada maleta con un código QR y lo guía paso a paso durante la jornada.
-
-*[Segunda tarjeta.]*
-La **app del CDL**, para los operadores del Centro de Cómputo Logístico. Con ella registran, entregan y reciben las maletas.
-
-*[Tercera tarjeta.]*
-Y el **panel web**, para el personal del Tribunal. Desde ahí se planifica a quién se asigna cada maleta, en qué vehículo y por qué ruta, y se sigue todo el despliegue en vivo.
-
-Un detalle importante del diseño: el usuario del sistema es **el notario, no el chofer**. En un vehículo viajan varios notarios y cada uno responde por sus propias maletas; por eso el seguimiento se hace por persona.
-
-*[Pasa a la 7.]*
-
----
-
-## 7. Arquitectura · 1 min 30 s
-
-Por dentro, todo el sistema corre en **contenedores Docker** sobre servidores del propio Tribunal, sin depender de una nube pagada.
-
-*[Señala cada bloque mientras hablas.]*
-- Los **datos** se guardan en PostgreSQL con la extensión PostGIS, que permite trabajar con ubicaciones y distancias, y en Redis, que controla el límite de peticiones.
-- La **identidad** la maneja Keycloak, un servidor de inicio de sesión de código abierto. Así no programé un login propio, que es donde más fallas de seguridad aparecen.
-- El **tiempo real** lo da Socket.IO: las posiciones y las alertas llegan al panel sin recargar la página.
-- Y para **publicarlo** en smre.site uso un túnel de Cloudflare, que no obliga a abrir puertos en el servidor.
-
-*[Pasa a la 8.]*
-
----
-
-## 8. Funcionamiento sin conexión · 2 min
-
-*[Esta es la diapositiva más importante. Habla un poco más lento.]*
-
-Esta es la diferencia de fondo con el sistema que falló en las subnacionales. La aplicación es **offline-first**: primero guarda, después envía.
-
-*[Recorre los cuatro pasos.]*
-1. **Muestreo adaptativo.** El teléfono toma un punto cada 4 segundos cuando el vehículo se mueve, y cada 30 segundos cuando está detenido. Así se ahorra batería.
-2. **Primero en el teléfono.** Cada punto se guarda en una base de datos local, SQLite, **antes** de intentar enviarlo.
-3. **Envío por lotes.** Cuando vuelve la señal, el teléfono sube toda la cola acumulada.
-4. **Sin duplicados.** Si un punto llega dos veces, por ejemplo por un reenvío, el servidor lo guarda una sola vez.
-
-*[Señala las dos capturas de la app.]*
-Aquí se ve la app real: a la izquierda, con señal, enviando; a la derecha, sin señal, con los puntos guardados en cola. Ningún punto se pierde: solo espera.
-
-*[Pasa a la 9.]*
-
----
-
-## 9. Cadena de custodia · 1 min 30 s
-
-Además del vehículo, el sistema sigue **cada maleta**.
-
-*[Recorre la línea de estados.]*
-Cada maleta pasa por seis estados: registrada, en custodia, en camino, en recinto, en retorno y de vuelta en el CDL. Cada cambio de estado exige escanear su código QR.
-
-Ese control tiene tres garantías:
-- El **QR está firmado** digitalmente. Un código copiado o inventado se rechaza.
-- La entrega solo es válida si el notario está a **menos de 300 metros de su recinto**, lo que llamamos una geocerca.
-- Cada escaneo guarda la **hora real** en que ocurrió, aunque se envíe horas después por falta de señal.
-
-Así, para cada maleta, el Tribunal sabe **dónde estuvo, quién la tuvo y a qué hora**.
-
-*[Pasa a la 10.]*
-
----
-
-## 10. Planificación automática · 1 min 30 s
-
-La segunda necesidad del Tribunal era la planificación.
-
-*[Señala la primera cifra.]*
-Con el caso real de todo el departamento, el sistema asigna **5 774 mesas a 1 400 notarios en 3,3 segundos**, respetando que cada notario lleve entre 3 y 6 maletas y dándole las de recintos más cercanos. Para eso uso un algoritmo de **flujo de costo mínimo**.
-
-*[Segunda cifra.]*
-Después genera **170 rutas de vehículos en 0,2 segundos**, con una heurística de inserción y una mejora llamada 2-opt.
-
-*[Tercera cifra.]*
-Y una regla que no se rompe: **ningún notario queda separado de sus maletas**; la ruta siempre los lleva juntos.
-
-Es decir, un trabajo que antes tomaba días en hojas de cálculo ahora toma segundos.
-
-*[Pasa a la 11.]*
-
----
-
-## 11. Monitoreo en vivo y alertas · 1 min
-
-Durante la jornada, el panel **avisa solo**.
-
-El sistema revisa cada posición que llega y genera ocho tipos de alerta, con tres niveles.
-
-*[Señala la columna de nivel alto.]*
-Las de nivel alto son el exceso de velocidad y el **GPS simulado**, es decir, alguien que intenta falsear su ubicación.
-
-*[Señala el resto.]*
-Las de nivel medio incluyen al notario separado de su vehículo, salirse de la ruta, quedarse sin señal, una parada prolongada y la batería baja.
-
-Los umbrales, como los 80 km/h o los 5 minutos sin señal, están guardados en la base de datos: **el Tribunal los puede ajustar sin tocar el código**.
-
-*Si vas atrasado:* menciona solo los niveles y el GPS simulado.
-
-*[Pasa a la 12.]*
-
----
-
-## 12. Seguridad · 1 min 30 s
-
-Tratándose de material electoral, la seguridad fue una prioridad.
-
-*[Columna izquierda.]*
-El acceso al panel usa Keycloak con un estándar, OpenID Connect, y cada token se verifica con su firma. La consola de administración de Keycloak está cerrada a internet.
-
-*[Columna derecha.]*
-Pero aprendí que **la seguridad no termina en el login**. Hice dos auditorías con pruebas de intrusión sobre el sistema ya publicado, y encontré un riesgo real: el registro de teléfonos era abierto, y alguien podía hacerse pasar por un notario.
-
-Lo corregí así:
-- Hoy un teléfono solo se registra con un **código de activación de un solo uso**, que el Tribunal entrega en mano.
-- Si un teléfono se desvincula, **se corta de inmediato**.
-- Y se agregó la **alerta de GPS simulado**.
-
-*[Pasa a la 13.]*
-
----
-
-## 13. Pruebas · 1 min
-
-El sistema se validó con tres tipos de prueba, y **todas pasaron**.
-
-*[Recorre las cifras.]*
-- **47 pruebas unitarias** de los algoritmos: asignación, rutas, cronología y cortes de conexión, hora y seguridad.
-- **14 pruebas de extremo a extremo**, que recorren la jornada completa, desde el registro del notario hasta el retorno de la maleta.
-- **9 casos de prueba funcional**, todos conformes.
-- Y **20 combinaciones de pantalla**, de teléfono a escritorio, sin errores de diseño.
-
-Las pruebas no solo verifican que todo funcione: también verifican que **el sistema rechace lo que debe rechazar**, como una cédula fuera del padrón, un registro sin código o un QR sin firma.
-
-*[Pasa a la 14.]*
-
----
-
-## 14. Costos · 1 min
-
-En cuanto a costos, **el Tribunal no necesita presupuesto adicional**.
-
-*[Recorre la tabla.]*
-El desarrollo es mi trabajo de grado; los servidores son equipos que el TED ya tiene; todo el software es de código abierto; los teléfonos son los de los notarios; y la conectividad es la red móvil disponible en campo.
-
-Tampoco se usan SMS ni servicios pagados: los códigos de activación se entregan en mano.
-
-*[Señala la nota bajo la tabla.]*
-El único gasto fue el dominio **smre.site**, para publicar el prototipo: **4 dólares el primer año** y **25 dólares al año** desde la renovación. Lo cubrí yo. En producción, el Tribunal puede usar un subdominio de su propio dominio institucional y no tendría ese costo.
-
-*[Pasa a la 15.]*
-
----
-
-## 15. Conclusiones · 1 min
-
-Para cerrar: **los objetivos se cumplieron**. Destaco cuatro conclusiones.
-
-*[Una por tarjeta.]*
-1. **El funcionamiento sin conexión resolvió la pérdida de datos**, que fue la falla de las subnacionales. Los recorridos se guardan en el teléfono y se suben sin duplicados.
-2. **El notario es el usuario correcto**, porque es quien responde por las maletas.
+1. **El funcionamiento sin conexión resolvió la pérdida de datos**: los recorridos se guardan en el teléfono y se suben sin duplicados.
+2. **El notario es el usuario correcto**, porque es quien responde por sus maletas.
 3. **La planificación pasó de días a segundos.**
-4. Y el Tribunal gana **independencia tecnológica**: infraestructura propia y software libre, sin costos recurrentes.
+4. El Tribunal gana **independencia tecnológica**: servidores propios y software libre, sin costos recurrentes.
 
-*[Pasa a la 16.]*
+Y el sistema se validó con **47 pruebas unitarias, 14 de extremo a extremo y 9 casos funcionales**, todas aprobadas.
 
----
-
-## 16. Recomendaciones · 45 s
-
-Antes de usarlo en una elección real, recomiendo:
-
-- Un **piloto en campo** en rutas interprovinciales, para calibrar los umbrales.
-- Activar la **autenticación de dos factores** para administradores y monitores.
-- Una **política de datos personales** con el área legal del Tribunal.
-- Un **segundo servidor o al menos un UPS**, porque hoy todo depende de un solo equipo.
-- Y una **prueba de carga** con muchos teléfonos reales, junto con una encuesta de usabilidad.
-
-*Si vas atrasado:* menciona solo el piloto, el doble factor y el segundo servidor.
-
-*[Pasa a la 17.]*
+Ahora prefiero mostrárselo funcionando.
 
 ---
 
-## 17. Cierre · 15 s
+## 6. Demostración en vivo · 5 min
 
-*[Mira al tribunal. No leas.]*
+*[Cambia a la pestaña de smre.site con el modo demostración. Habla mientras navegas; no te quedes en silencio.]*
+
+**1. Despacho en el CDL · 1 min**
+*[Abre la sección del CDL.]*
+«Aquí empieza la jornada. Los operadores del CDL escanean el código QR de cada maleta al registrarla y al entregarla al notario. Cada QR está **firmado**: uno copiado o inventado se rechaza. Si alguien escanea dos veces la misma maleta, el sistema lo marca como duplicado.»
+
+**2. Mapa en vivo · 1 min 30 s**
+*[Abre el mapa.]*
+«Cada punto es un **notario** en ruta; las casitas son los **recintos**. Las posiciones llegan sin recargar la página. Una entrega solo es válida si el notario está a **menos de 300 metros** de su recinto.»
+*[Haz clic en un notario para mostrar sus maletas y su estado.]*
+
+**3. Rutas y alertas · 1 min**
+*[Abre la planificación o las rutas.]*
+«Con los datos reales del departamento, el sistema asigna **5 774 mesas a 1 400 notarios en 3,3 segundos** y genera **170 rutas en 0,2 segundos**. Ningún notario queda separado de sus maletas.»
+*[Abre las alertas.]*
+«El panel avisa solo: exceso de velocidad, GPS simulado, parada prolongada, salirse de la ruta. Los umbrales los ajusta el Tribunal sin tocar el código.»
+
+**4. Cronología y cortes de conexión · 1 min**
+*[Abre la cronología de un notario con corte.]*
+«Esta es la diferencia con el sistema de las subnacionales. Aquí el notario **perdió la conexión**: el sistema marca a qué hora la perdió, cuánto tiempo estuvo sin señal y cuándo volvió. Los puntos de ese tramo **no se perdieron**: se guardaron en el teléfono y se enviaron al recuperar la señal.»
+
+**5. El teléfono · 30 s (opcional)**
+*[Activa el modo avión en la app.]*
+«Sin señal, los puntos quedan en cola en el teléfono.»
+*[Desactiva el modo avión.]*
+«Vuelve la señal y se envían todos, sin duplicados.»
+
+*Si algo falla en vivo:* no lo arregles frente al tribunal. Di «Por tiempo, paso al cierre» y vuelve a la presentación.
+
+---
+
+## 7. Cierre · 15 s
+
+*[Vuelve a la presentación. Mira al tribunal.]*
 
 En resumen: el SMRE convierte un monitoreo que se quedaba ciego sin señal en uno que **no pierde ningún punto**, y una planificación de días en **una de segundos**.
 
 Muchas gracias por su atención. Quedo atento a sus preguntas.
 
-*[Si el tribunal lo permite:]* Si desean, puedo mostrarles el sistema funcionando en smre.site.
-
 ---
 
-## Demostración opcional · 2 a 3 min
+## Para las preguntas
 
-Hazla solo si el tribunal la pide o la acepta. Prepárala antes de entrar:
-- Abre smre.site en el navegador e inicia sesión **antes** de la defensa, para no escribir contraseñas frente al proyector.
-- Activa el **modo demostración** y déjalo listo en otra pestaña.
-- Ten el teléfono con la app abierta y cargado.
+Lo que ya no está en las diapositivas puede salir en las preguntas. Ten estas respuestas cortas a mano:
 
-Recorrido sugerido:
-1. **Mapa en vivo** con el simulacro: «Cada punto es un notario en ruta».
-2. **Una alerta** apareciendo: «El panel avisa sin recargar la página».
-3. **Una ruta** generada: «Notarios y maletas siempre juntos».
-4. **El teléfono:** activa el modo avión, muestra que los puntos quedan «en cola», desactívalo y muestra que se envían.
+- **Metodología:** investigación aplicada y tecnológica; desarrollo iterativo e incremental con Scrum, en siete sprints.
+- **Arquitectura:** contenedores Docker en servidores del TED; PostgreSQL con PostGIS, Redis, Keycloak para el inicio de sesión, Socket.IO para el tiempo real y un túnel de Cloudflare para publicar en smre.site.
+- **Sin conexión:** cada punto se guarda primero en SQLite en el teléfono; se envía por lotes al volver la señal; el servidor descarta los duplicados. Un punto cada 4 s en movimiento y cada 30 s detenido.
+- **Seguridad:** dos auditorías con pruebas de intrusión. El registro de teléfonos era abierto; hoy exige un código de activación de un solo uso, entregado en mano, y un teléfono desvinculado se corta de inmediato.
+- **Costos:** el TED no necesita presupuesto adicional. El único gasto fue el dominio smre.site: 4 USD el primer año y 25 USD por renovación anual, cubierto por el estudiante.
+- **Recomendaciones:** piloto en campo, doble factor para administradores, política de datos personales, un segundo servidor o un UPS y una prueba de carga.
+- **Keycloak:** «Es un servidor de inicio de sesión de código abierto, creado por Red Hat y hoy parte de la Cloud Native Computing Foundation. Lo elegí para no programar un login propio, porque es gratuito, se instala en el servidor del Tribunal sin enviar datos a terceros y usa un estándar, OpenID Connect. Los teléfonos de los notarios no lo usan: se vinculan con un código de activación, porque deben funcionar sin señal.»
 
-Si algo falla en vivo, no te detengas a arreglarlo: «Por tiempo, les muestro las capturas de la presentación», y vuelve a la diapositiva 8.
+Las demás preguntas probables están en `Guia_Defensa_Preguntas_Respuestas_SMRE.md`.
 
 ---
 
 ## Consejos para el día
 
-- **Ensaya con cronómetro** al menos dos veces. Si pasas de 22 minutos, usa los recortes marcados con «Si vas atrasado».
-- **Las diapositivas clave** son la 2 (problema), la 8 (sin conexión) y la 10 (planificación). Si el tiempo se acaba, no las recortes.
-- **Usa la misma palabra siempre:** «notario», «maleta», «CDL», «sin conexión». Cambiar de término confunde al tribunal.
-- **No leas la pantalla.** Mira al tribunal y usa la diapositiva solo para señalar.
+- **Ensaya con cronómetro**, sobre todo la demostración: es la parte que más se alarga.
+- **Usa siempre las mismas palabras:** «notario», «maleta», «CDL», «sin conexión».
+- **No leas la pantalla.** Mira al tribunal.
 - **Si no sabes una respuesta**, no inventes: «Es un buen punto; no lo medí en este proyecto y lo dejo como recomendación».
-- **Las preguntas probables y sus respuestas** están en `Guia_Defensa_Preguntas_Respuestas_SMRE.md`. Repasa sobre todo:
-  - de dónde salió el problema;
-  - cómo funciona sin señal y cómo se evitan los duplicados;
-  - la seguridad del registro de teléfonos.
-- **Si preguntan por Keycloak:** «Es un servidor de inicio de sesión de código abierto, creado por Red Hat y hoy parte de la Cloud Native Computing Foundation. Lo elegí para no programar un login propio, porque es gratuito, se instala en el servidor del Tribunal sin enviar datos a terceros y usa un estándar, OpenID Connect. Los teléfonos de los notarios no lo usan: se vinculan con un código de activación, porque deben funcionar sin señal.»
