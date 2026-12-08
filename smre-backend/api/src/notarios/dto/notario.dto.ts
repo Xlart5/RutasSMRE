@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -158,4 +159,12 @@ export class ImportarNotariosDto {
   @IsInt()
   @Min(1)
   filaInicial?: number;
+}
+
+/** Emisión masiva de códigos de activación. */
+export class EmitirCodigosDto {
+  /** true (por defecto): no reemplaza los códigos ya emitidos y entregados. */
+  @IsOptional()
+  @IsBoolean()
+  soloSinCodigo?: boolean;
 }

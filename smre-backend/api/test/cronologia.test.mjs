@@ -2,7 +2,7 @@
 // Ejecutar: node --test test/cronologia.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { depurar, resumir, segmentar, simplificar } from '../dist/timeline/segmentar.js';
+import { depurar, resumir, segmentar, simplificar, tramosSinConexion } from '../dist/timeline/segmentar.js';
 
 const T0 = Date.parse('2026-12-05T06:00:00-04:00');
 const CDL = { lat: -17.3340774, lon: -66.2307009 };
@@ -76,4 +76,53 @@ test('Douglas-Peucker conserva extremos, esquinas y el tiempo de cada punto', ()
 test('sin puntos o con uno solo no falla', () => {
   assert.deepEqual(segmentar([]).segmentos, []);
   assert.deepEqual(segmentar([{ lat: -17.39, lon: -66.16, ts: T0 }]).segmentos, []);
+});
+
+// ---------------------------------------------------------------- sin conexión
+
+/** Un punto cada 30 s; `sin` marca los minutos sin conexión [desde, hasta). */
+function conCortes(minutos, sin, envio) {
+  const p = [];
+  for (let k = 0; k < minutos * 2; k++) {
+    const ts = T0 + k * 30_000;
+    const min = k / 2;
+    const offline = sin.some(([a, b]) => min >= a && min < b);
+    p.push({ ts, conectado: !offline, recibido: offline ? envio(ts) : ts + 1_000 });
+  }
+  return p;
+}
+
+test('detecta un corte de conexión, su duración y cuándo se enviaron los puntos', () => {
+  const vuelta = T0 + 25 * 60_000;
+  const cortes = tramosSinConexion(conCortes(40, [[10, 25]], () => vuelta + 5_000));
+  assert.equal(cortes.length, 1);
+  const c = cortes[0];
+  assert.equal(c.inicio, T0 + 10 * 60_000);
+  assert.equal(c.fin, vuelta, 'termina con el primer punto de nuevo con conexión');
+  assert.equal(c.duracionMs, 15 * 60_000);
+  assert.equal(c.puntos, 30);
+  assert.equal(c.enviadoEn, vuelta + 5_000);
+  assert.equal(c.enCurso, false);
+});
+
+test('separa dos cortes y descarta parpadeos de menos de 1 min', () => {
+  const p = conCortes(60, [[5, 12], [30, 45]], (ts) => ts + 60_000);
+  // Parpadeo: un solo punto sin conexión.
+  p.find((x) => x.ts === T0 + 50 * 60_000).conectado = false;
+  const cortes = tramosSinConexion(p);
+  assert.equal(cortes.length, 2);
+  assert.deepEqual(cortes.map((c) => c.duracionMs / 60_000), [7, 15]);
+});
+
+test('un corte que sigue al final del día queda en curso', () => {
+  const cortes = tramosSinConexion(conCortes(20, [[15, 99]], () => null));
+  assert.equal(cortes.length, 1);
+  assert.equal(cortes[0].enCurso, true);
+  assert.equal(cortes[0].fin, T0 + 19.5 * 60_000);
+  assert.equal(cortes[0].enviadoEn, null);
+});
+
+test('sin datos de conexión (celulares antiguos) no hay cortes', () => {
+  const p = conCortes(20, [], () => null).map(({ ts }) => ({ ts }));
+  assert.deepEqual(tramosSinConexion(p), []);
 });

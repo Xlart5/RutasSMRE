@@ -6,6 +6,7 @@ import {
   Injectable,
   SetMetadata,
 } from '@nestjs/common';
+import Redis from 'ioredis';
 import { Reflector } from '@nestjs/core';
 
 export const RATE_LIMIT_KEY = 'smre_rate_limit';
@@ -25,22 +26,42 @@ const LIMITE_DEFECTO = 30;
 const VENTANA_DEFECTO = 60_000;
 
 /**
- * Rate limiting en memoria para endpoints sensibles.
+ * Límite de solicitudes para endpoints sensibles.
  *
  * La clave usa el usuario autenticado cuando existe (los dispositivos comparten
  * IP por NAT) y cae a la IP real de Cloudflare para rutas públicas. No sustituye
  * a un WAF, pero frena fuerza bruta, enumeración y floods de GPS/alertas.
  *
- * Nota: al ser en memoria, cada réplica tiene su propio contador. Si el día de
- * la elección se escala horizontalmente, sustituir por Redis.
+ * Los contadores viven en Redis (REDIS_URL): los comparten todas las réplicas
+ * de la API y sobreviven a un reinicio. Si Redis no está configurado o no
+ * responde, se usa un contador en memoria para no dejar la API sin protección.
  */
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private static readonly buckets = new Map<string, Registro>();
+  private static redis: Redis | null | undefined;
 
-  constructor(private readonly reflector: Reflector) {}
+  constructor(private readonly reflector: Reflector) {
+    // Conecta al arrancar para que las primeras solicitudes ya usen Redis.
+    RateLimitGuard.cliente();
+  }
 
-  canActivate(context: ExecutionContext): boolean {
+  /** Cliente compartido; null si no hay REDIS_URL. */
+  private static cliente(): Redis | null {
+    if (RateLimitGuard.redis !== undefined) return RateLimitGuard.redis;
+    const url = (process.env.REDIS_URL || '').trim();
+    if (!url) return (RateLimitGuard.redis = null);
+    const r = new Redis(url, {
+      // Sin cola ni reintentos largos: si Redis cae, se usa la memoria al instante.
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 2_000,
+    });
+    r.on('error', () => undefined);
+    return (RateLimitGuard.redis = r);
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const opciones =
       this.reflector.getAllAndOverride<RateLimitOptions>(RATE_LIMIT_KEY, [
         context.getHandler(),
@@ -61,6 +82,23 @@ export class RateLimitGuard implements CanActivate {
     const clave = `${sujeto}:${ruta}`;
     const ahora = Date.now();
 
+    const redis = RateLimitGuard.cliente();
+    if (redis) {
+      try {
+        const k = `smre:rl:${clave}`;
+        const n = await redis.incr(k);
+        if (n === 1) await redis.pexpire(k, opciones.ventanaMs);
+        if (n > opciones.limite) {
+          const ttl = await redis.pttl(k);
+          this.rechazar(ttl > 0 ? ttl : opciones.ventanaMs);
+        }
+        return true;
+      } catch (e) {
+        if (e instanceof HttpException) throw e;
+        // Redis no disponible: se sigue con el contador en memoria.
+      }
+    }
+
     this.limpiar(ahora);
 
     const actual = RateLimitGuard.buckets.get(clave);
@@ -73,14 +111,16 @@ export class RateLimitGuard implements CanActivate {
     }
 
     actual.count += 1;
-    if (actual.count > opciones.limite) {
-      const segundos = Math.max(1, Math.ceil((actual.reset - ahora) / 1000));
-      throw new HttpException(
-        `Demasiadas solicitudes. Reintente en ${segundos} s.`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    if (actual.count > opciones.limite) this.rechazar(actual.reset - ahora);
     return true;
+  }
+
+  private rechazar(restanteMs: number): never {
+    const segundos = Math.max(1, Math.ceil(restanteMs / 1000));
+    throw new HttpException(
+      `Demasiadas solicitudes. Reintente en ${segundos} s.`,
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   /** Evita que el mapa crezca sin límite en procesos de larga duración. */

@@ -77,6 +77,25 @@ const PALETA = ['#2563eb', '#0ea5c6', '#c9a227', '#16a34a', '#dc2626', '#7c3aed'
 /** Colores de las rutas superpuestas. */
 const PALETA_RUTA = ['#3b82f6', '#06b6d4', '#a855f7', '#14b8a6', '#6366f1', '#0ea5e9'];
 
+/** Ícono del recinto electoral: una casita blanca sobre un cuadro del color de la ruta. */
+const iconosRecinto = new Map<string, L.DivIcon>();
+function iconoRecinto(color: string): L.DivIcon {
+  let icono = iconosRecinto.get(color);
+  if (!icono) {
+    icono = L.divIcon({
+      className: 'recinto-marker-wrap',
+      html:
+        `<div class="recinto-marker" style="--recinto:${color}">` +
+        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">' +
+        '<path d="M12 3 2.5 11.2h2.8V21h5v-5.6h3.4V21h5v-9.8h2.8z" fill="#fff"/></svg></div>',
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+    });
+    iconosRecinto.set(color, icono);
+  }
+  return icono;
+}
+
 function IconBell({ off = false }: { off?: boolean }) {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -486,8 +505,9 @@ export default function MapView() {
         .on('click', () => setRutaAislada(r.id))
         .addTo(grupo);
       for (const p of r.paradas) {
-        L.circleMarker([p.latitud, p.longitud], { pane: 'paradaPane', radius: 6, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 1 })
-          .bindTooltip(`<b>${p.orden}. ${escaparHtml(p.nombre)}</b><br/>Ruta ${nombre}`, { direction: 'top' })
+        // Recinto: casita del color de la ruta, para no confundirlo con el GPS de un notario.
+        L.marker([p.latitud, p.longitud], { pane: 'paradaPane', icon: iconoRecinto(color), keyboard: false })
+          .bindTooltip(`<b>${p.orden}. ${escaparHtml(p.nombre)}</b><br/>Ruta ${nombre}`, { direction: 'top', offset: [0, -14] })
           .addTo(grupo);
       }
     });

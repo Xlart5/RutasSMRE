@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { escaparHtml } from '../lib/html';
 import { useEffect, useMemo, useRef } from 'react';
 
 export type PuntoRuta = {
@@ -93,7 +94,8 @@ export default function RutasMap({ personas, seleccionado, onSeleccionar }: Prop
       limites.push(...latlngs);
 
       const activo = persona.chofer_id === seleccionado;
-      const etiqueta = `${persona.nombre}${persona.municipio ? ' · ' + persona.municipio : ''}`;
+      // Leaflet interpreta el tooltip como HTML: el nombre llega del registro del celular.
+      const etiqueta = escaparHtml(`${persona.nombre}${persona.municipio ? ' · ' + persona.municipio : ''}`);
 
       if (latlngs.length > 1) {
         L.polyline(latlngs, {

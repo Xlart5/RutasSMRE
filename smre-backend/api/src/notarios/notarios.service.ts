@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,6 +16,13 @@ import {
   ImportarNotariosDto,
 } from './dto/notario.dto';
 import { ESQUEMA_NOTARIOS } from './esquema-notarios';
+import { ESQUEMA_ACTIVACION } from './esquema-activacion';
+import {
+  MAX_INTENTOS_ACTIVACION,
+  codigoCoincide,
+  generarCodigoActivacion,
+  hashCodigo,
+} from './activacion';
 
 export type FiltrosNotarios = {
   q?: string;
@@ -75,7 +83,9 @@ const SELECT_NOTARIO = `
          n.provincia, n.municipio, n.circunscripcion, n.recinto_id,
          r.codigo AS recinto_codigo, r.nombre AS recinto_nombre,
          n.chofer_id, n.dispositivo_id, (n.chofer_id IS NOT NULL) AS app_vinculada,
-         n.estado, n.observaciones, n.creado_por, n.creado_en, n.actualizado_en
+         n.estado, n.observaciones, n.creado_por, n.creado_en, n.actualizado_en,
+         (n.activacion_hash IS NOT NULL) AS codigo_vigente, n.activacion_emitida_en,
+         n.activacion_intentos
   FROM notarios n
   LEFT JOIN recintos r ON r.id = n.recinto_id`;
 
@@ -94,6 +104,7 @@ export class NotariosService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     try {
       await this.db.pool.query(ESQUEMA_NOTARIOS);
+      await this.db.pool.query(ESQUEMA_ACTIVACION);
       this.log.log('Esquema de notarios verificado');
     } catch (e: any) {
       this.log.warn(`No se pudo preparar el esquema de notarios: ${e?.message}`);
@@ -415,6 +426,115 @@ export class NotariosService implements OnModuleInit {
    * - si ya tiene OTRO móvil, no se toca: el administrador debe desvincularlo.
    * Nunca lanza: un fallo aquí no debe impedir el registro del dispositivo.
    */
+  // ------------------------------------------------- código de activación
+
+  private get secretoActivacion(): string {
+    const valor = process.env.DEVICE_HASH_PEPPER;
+    if (!valor && process.env.NODE_ENV === 'production') {
+      throw new Error('DEVICE_HASH_PEPPER es obligatorio en producción');
+    }
+    return valor || 'smre-dispositivo-hash-2026';
+  }
+
+  /**
+   * Emite (o reemplaza) el código de activación de un notario. Se devuelve una
+   * sola vez: el servidor solo guarda su HMAC.
+   */
+  async emitirCodigoActivacion(id: string) {
+    const actual = await this.db.pool.query(
+      'SELECT id, ci, nombres, apellidos, estado, chofer_id FROM notarios WHERE id = $1',
+      [id],
+    );
+    const n = actual.rows[0];
+    if (!n) throw new NotFoundException('Notario no encontrado');
+    if (n.estado === 'baja') throw new ConflictException('El notario está dado de baja');
+    if (n.chofer_id) {
+      throw new ConflictException('El notario ya tiene la app vinculada. Desvincúlela antes de emitir otro código.');
+    }
+    const codigo = generarCodigoActivacion();
+    const r = await this.db.pool.query(
+      `UPDATE notarios SET activacion_hash = $2, activacion_emitida_en = now(),
+         activacion_intentos = 0, actualizado_en = now()
+       WHERE id = $1 RETURNING activacion_emitida_en`,
+      [id, hashCodigo(n.ci, codigo, this.secretoActivacion)],
+    );
+    return {
+      id: n.id, ci: n.ci, nombres: n.nombres, apellidos: n.apellidos,
+      codigo, emitidoEn: r.rows[0].activacion_emitida_en,
+    };
+  }
+
+  /**
+   * Códigos para todos los notarios activos que aún no vincularon su celular.
+   * Con `soloSinCodigo` no reemplaza los ya emitidos (los que ya se
+   * entregaron siguen valiendo).
+   */
+  async emitirCodigosPendientes(soloSinCodigo: boolean) {
+    const r = await this.db.pool.query(
+      `SELECT n.id, n.ci, n.nombres, n.apellidos, n.municipio, rc.nombre AS recinto
+         FROM notarios n LEFT JOIN recintos rc ON rc.id = n.recinto_id
+        WHERE n.estado <> 'baja' AND n.chofer_id IS NULL
+          AND ($1::boolean = false OR n.activacion_hash IS NULL)
+        ORDER BY n.municipio NULLS LAST, n.apellidos, n.nombres`,
+      [soloSinCodigo],
+    );
+    const filas = r.rows.map((n) => ({ ...n, codigo: generarCodigoActivacion() }));
+    if (filas.length) {
+      await this.db.pool.query(
+        `UPDATE notarios n SET activacion_hash = v.hash, activacion_emitida_en = now(),
+           activacion_intentos = 0, actualizado_en = now()
+         FROM unnest($1::uuid[], $2::text[]) AS v(id, hash)
+         WHERE n.id = v.id AND n.chofer_id IS NULL`,
+        [filas.map((f) => f.id), filas.map((f) => hashCodigo(f.ci, f.codigo, this.secretoActivacion))],
+      );
+    }
+    this.log.log(`Códigos de activación emitidos: ${filas.length}`);
+    return { emitidos: filas.length, codigos: filas };
+  }
+
+  /**
+   * Antes de registrar un celular: el CI debe estar en el padrón y, si el
+   * notario aún no tiene celular, el código de activación debe coincidir.
+   * El mismo celular que ya estaba vinculado puede volver a registrarse sin
+   * código (reinstalación de la app).
+   */
+  async autorizarRegistro(p: { ci: string; choferId: string; codigo?: string | null }) {
+    const ci = String(p.ci ?? '').trim().toUpperCase();
+    const r = await this.db.pool.query(
+      `SELECT id, chofer_id, activacion_hash, activacion_intentos
+         FROM notarios WHERE ci = $1 AND estado <> 'baja'`,
+      [ci],
+    );
+    const n = r.rows[0];
+    if (!n) {
+      throw new ForbiddenException('Su CI no figura en el padrón de notarios. Consulte con el TED.');
+    }
+    if (n.chofer_id === p.choferId) return;
+    if (n.chofer_id) {
+      throw new ConflictException('Su CI ya está vinculado a otro teléfono. Pida al administrador que lo desvincule.');
+    }
+    if (!n.activacion_hash) {
+      throw new ForbiddenException('Aún no tiene código de activación. Pídalo al TED.');
+    }
+    if (n.activacion_intentos >= MAX_INTENTOS_ACTIVACION) {
+      throw new ForbiddenException('Su código de activación se bloqueó por intentos fallidos. Pida uno nuevo al TED.');
+    }
+    if (!p.codigo || !codigoCoincide(ci, p.codigo, n.activacion_hash, this.secretoActivacion)) {
+      const u = await this.db.pool.query(
+        `UPDATE notarios SET activacion_intentos = activacion_intentos + 1
+          WHERE id = $1 RETURNING activacion_intentos`,
+        [n.id],
+      );
+      const quedan = MAX_INTENTOS_ACTIVACION - Number(u.rows[0]?.activacion_intentos ?? MAX_INTENTOS_ACTIVACION);
+      this.log.warn(`Código de activación incorrecto para CI ${ci} (quedan ${quedan})`);
+      throw new ForbiddenException(
+        p.codigo
+          ? `Código de activación incorrecto. ${quedan > 0 ? `Le quedan ${quedan} intentos.` : 'El código quedó bloqueado; pida uno nuevo al TED.'}`
+          : 'Escriba el código de activación que le entregó el TED.',
+      );
+    }
+  }
+
   async vincularDesdeDispositivo(d: DispositivoParaVincular): Promise<ResultadoVinculo> {
     const ci = (d.carnet ?? '').trim().toUpperCase();
     if (!ci) {
@@ -423,14 +543,12 @@ export class NotariosService implements OnModuleInit {
     const lat = d.domicilioLat ?? null;
     const lon = d.domicilioLon ?? null;
     const conDomicilio = lat != null && lon != null;
-    const nombres = d.nombres?.trim() || d.nombre.trim();
-    const apellidos = d.nombres?.trim() ? d.apellidos?.trim() ?? '' : '';
 
     const cliente = await this.db.pool.connect();
     try {
       await cliente.query('BEGIN');
       const existente = await cliente.query(
-        'SELECT id, chofer_id FROM notarios WHERE ci = $1 FOR UPDATE',
+        `SELECT id, chofer_id FROM notarios WHERE ci = $1 AND estado <> 'baja' FOR UPDATE`,
         [ci],
       );
       const fila = existente.rows[0];
@@ -445,6 +563,13 @@ export class NotariosService implements OnModuleInit {
         };
       }
 
+      // Desde la app ya no se crean notarios: el CI debe estar en el padrón
+      // (autorizarRegistro lo comprueba antes, esto cubre una baja simultánea).
+      if (!fila) {
+        await cliente.query('ROLLBACK');
+        return { notarioId: null, vinculado: false, mensaje: 'Su CI no figura en el padrón de notarios.' };
+      }
+
       // El mismo teléfono registrado antes con otro CI: se libera ese vínculo.
       await cliente.query(
         `UPDATE notarios SET chofer_id = NULL, dispositivo_id = NULL,
@@ -454,7 +579,6 @@ export class NotariosService implements OnModuleInit {
         [d.choferId, ci],
       );
 
-      // $1..$11 comunes; nombres y apellidos solo se usan al crear.
       const comunes = [
         ci,
         d.telefono ?? null,
@@ -468,44 +592,33 @@ export class NotariosService implements OnModuleInit {
         d.choferId,
         d.id,
       ];
-      const r = fila
-        ? await cliente.query(
-            `UPDATE notarios SET
-               telefono = COALESCE(telefono, $2),
-               correo = COALESCE(correo, $3),
-               domicilio_direccion = COALESCE(domicilio_direccion, $4),
-               domicilio_lat = CASE WHEN domicilio IS NULL THEN $5::float8 ELSE domicilio_lat END,
-               domicilio_lon = CASE WHEN domicilio IS NULL THEN $6::float8 ELSE domicilio_lon END,
-               domicilio = COALESCE(domicilio, CASE WHEN $5::float8 IS NULL THEN NULL
-                 ELSE ST_SetSRID(ST_MakePoint($6::float8, $5::float8), 4326)::geography END),
-               provincia = COALESCE(provincia, $7),
-               municipio = COALESCE(municipio, $8),
-               circunscripcion = COALESCE(circunscripcion, $9),
-               chofer_id = $10::uuid,
-               dispositivo_id = $11::uuid,
-               estado = CASE WHEN estado = 'registrado' THEN 'app_vinculada' ELSE estado END,
-               actualizado_en = now()
-             WHERE ci = $1
-             RETURNING id`,
-            comunes,
-          )
-        : await cliente.query(
-            `INSERT INTO notarios
-               (ci, nombres, apellidos, telefono, correo, domicilio_direccion,
-                domicilio_lat, domicilio_lon, domicilio, provincia, municipio,
-                circunscripcion, chofer_id, dispositivo_id, estado, creado_por)
-             VALUES ($1, $12, $13, $2, $3, $4, $5::float8, $6::float8,
-                     CASE WHEN $5::float8 IS NULL THEN NULL
-                          ELSE ST_SetSRID(ST_MakePoint($6::float8, $5::float8), 4326)::geography END,
-                     $7, $8, $9, $10::uuid, $11::uuid, 'app_vinculada', 'app')
-             RETURNING id`,
-            [...comunes, nombres, apellidos],
-          );
+      const r = await cliente.query(
+        `UPDATE notarios SET
+           telefono = COALESCE(telefono, $2),
+           correo = COALESCE(correo, $3),
+           domicilio_direccion = COALESCE(domicilio_direccion, $4),
+           domicilio_lat = CASE WHEN domicilio IS NULL THEN $5::float8 ELSE domicilio_lat END,
+           domicilio_lon = CASE WHEN domicilio IS NULL THEN $6::float8 ELSE domicilio_lon END,
+           domicilio = COALESCE(domicilio, CASE WHEN $5::float8 IS NULL THEN NULL
+             ELSE ST_SetSRID(ST_MakePoint($6::float8, $5::float8), 4326)::geography END),
+           provincia = COALESCE(provincia, $7),
+           municipio = COALESCE(municipio, $8),
+           circunscripcion = COALESCE(circunscripcion, $9),
+           chofer_id = $10::uuid,
+           dispositivo_id = $11::uuid,
+           estado = CASE WHEN estado = 'registrado' THEN 'app_vinculada' ELSE estado END,
+           -- El código es de un solo uso: queda consumido al vincular.
+           activacion_hash = NULL, activacion_intentos = 0,
+           actualizado_en = now()
+         WHERE ci = $1
+         RETURNING id`,
+        comunes,
+      );
       await cliente.query('COMMIT');
       return {
         notarioId: r.rows[0]?.id ?? null,
         vinculado: true,
-        mensaje: fila ? 'Notario vinculado al dispositivo' : 'Notario registrado',
+        mensaje: 'Notario vinculado al dispositivo',
       };
     } catch (e: any) {
       await cliente.query('ROLLBACK').catch(() => undefined);

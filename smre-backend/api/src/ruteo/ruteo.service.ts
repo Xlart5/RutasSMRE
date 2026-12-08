@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
+import { celdaCsv } from '../common/csv';
 import { RutasService } from '../rutas/rutas.service';
 import { capacidadMaletas } from '../ugle/capacidad';
 import {
@@ -433,10 +434,7 @@ export class RuteoService implements OnModuleInit {
   /** CSV (Excel): una fila por notario, en el orden de cada recorrido. */
   async exportarCsv(id: number): Promise<string> {
     const l = await this.lote(id);
-    const celda = (v: unknown) => {
-      const t = v == null ? '' : String(v);
-      return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-    };
+    const celda = (v: unknown) => celdaCsv(v);
     const filas = [
       'Placa;Vehículo;Chofer;Teléfono chofer;Parada;Recinto;Municipio;CI notario;Notario;Teléfono notario;Maletas;Mesas;Km ruta;Minutos ruta',
     ];

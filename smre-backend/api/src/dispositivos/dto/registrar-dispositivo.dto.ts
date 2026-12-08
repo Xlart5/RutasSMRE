@@ -1,3 +1,4 @@
+import { SinHtml } from '../../common/sin-html';
 import { Type } from 'class-transformer';
 import {
   IsEmail,
@@ -24,18 +25,22 @@ export class RegistrarDispositivoDto {
   @IsOptional()
   @IsString()
   @Length(0, 40)
+  @SinHtml()
   imeiFuente?: string;
 
   @IsString()
   @Length(3, 120)
+  @SinHtml()
   nombre: string;
 
   @IsString()
   @Length(2, 80)
+  @SinHtml()
   cargo: string;
 
   @IsString()
   @Length(4, 30)
+  @SinHtml()
   carnet: string;
 
   @Type(() => Number)
@@ -46,19 +51,31 @@ export class RegistrarDispositivoDto {
 
   @IsString()
   @Length(2, 80)
+  @SinHtml()
   municipio: string;
 
   @IsString()
   @Length(2, 80)
+  @SinHtml()
   provincia: string;
 
   @IsOptional()
   @IsString()
   @Length(0, 80)
+  @SinHtml()
   recinto?: string;
 
   @IsUUID()
   choferId: string;
+
+  /**
+   * Código de activación de un solo uso que entrega el TED (XXXX-XXXX).
+   * Obligatorio para vincular un celular nuevo; no hace falta si el mismo
+   * celular ya estaba vinculado a este CI (reinstalación).
+   */
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9 -]{4,20}$/, { message: 'código de activación inválido' })
+  codigoActivacion?: string;
 
   @IsString()
   @Length(8, 128)
@@ -70,11 +87,13 @@ export class RegistrarDispositivoDto {
   @IsOptional()
   @IsString()
   @Length(2, 80)
+  @SinHtml()
   nombres?: string;
 
   @IsOptional()
   @IsString()
   @Length(0, 80)
+  @SinHtml()
   apellidos?: string;
 
   @IsOptional()
@@ -88,6 +107,7 @@ export class RegistrarDispositivoDto {
   @IsOptional()
   @IsString()
   @Length(0, 200)
+  @SinHtml()
   domicilioDireccion?: string;
 
   @IsOptional()

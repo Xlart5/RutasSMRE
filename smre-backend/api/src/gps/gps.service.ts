@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { celdaCsv } from '../common/csv';
 import { AlertasService } from '../alertas/alertas.service';
 import { GpsGateway } from './gps.gateway';
 import { PuntoGpsDto } from './dto/punto-gps.dto';
@@ -130,6 +131,18 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
         ultimos.set(p.choferId, p);
       }
     }
+    // Posiciones simuladas: alerta alta por celular (deduplicada en AlertasService).
+    const simulados = new Map<string, { p: PuntoGpsDto; n: number }>();
+    for (const p of puntos) {
+      if (!p.simulado || !insertados.has(p.eventId)) continue;
+      const s = simulados.get(p.choferId);
+      simulados.set(p.choferId, { p: s?.p ?? p, n: (s?.n ?? 0) + 1 });
+    }
+    for (const { p, n } of simulados.values()) {
+      this.logger.warn(`Ubicación simulada de ${p.choferId} (${n} puntos)`);
+      void this.alertas.alertarUbicacionSimulada(p, n).catch(() => undefined);
+    }
+
     if (ultimos.size) {
       await this.actualizarPosiciones([...ultimos.values()]);
       for (const p of ultimos.values()) {
@@ -449,11 +462,7 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
       'conectado',
       'timestamp_evento',
     ];
-    const esc = (v: any) => {
-      if (v === null || v === undefined) return '';
-      const s = v instanceof Date ? v.toISOString() : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    const esc = (v: unknown) => celdaCsv(v, ',');
     const lines = [cols.join(',')];
     for (const row of rows) {
       lines.push(cols.map((c) => esc(row[c])).join(','));

@@ -53,7 +53,8 @@ type NotarioDemo = {
   mesas: number[];
 };
 
-type MaletaDemo = { id: string; codigo: string; mesa: number; notario: NotarioDemo };
+/** `orden`: posición de la maleta en la fila de despacho de su vehículo. */
+type MaletaDemo = { id: string; codigo: string; mesa: number; notario: NotarioDemo; orden: number };
 
 type Chofer = { nombre: string; ci: string; telefono: string; licencia: string };
 
@@ -76,6 +77,8 @@ const MAX_BUSES = 60;
 /** Recintos de prueba por municipio y mesas que lleva cada notario (como la asignación real). */
 const RECINTOS_POR_MUNICIPIO = 4;
 const MAX_MESAS_POR_NOTARIO = 6;
+/** Tiempo que la línea del CDL tarda en entregar las maletas de un vehículo. */
+const DESPACHO_MS = 20_000;
 
 // ------------------------------------------------------------------ estado
 
@@ -120,6 +123,21 @@ function inicio(): number {
     /* sin almacenamiento */
   }
   return v;
+}
+
+/**
+ * «Reiniciar demo»: vuelve al principio de la jornada (todos en el CDL, sin
+ * alertas cerradas) y recarga la página para que cada vista se pida de nuevo.
+ */
+export function reiniciarDemo() {
+  try {
+    localStorage.setItem(CLAVE, '1');
+    sessionStorage.setItem(CLAVE_INICIO, String(Date.now()));
+    sessionStorage.removeItem(CLAVE_CERRADAS);
+  } catch {
+    /* almacenamiento no disponible */
+  }
+  window.location.reload();
 }
 
 /** «Probar las rutas»: todos vuelven al CDL y salen de nuevo, escalonados. */
@@ -537,6 +555,7 @@ function poblar(e: Base): Escenario {
             codigo: `SMRE-MAL-DEMO-${String(maletas.length + 1).padStart(4, '0')}`,
             mesa: mesa++,
             notario: n,
+            orden: maletas.filter((x) => x.notario.bus === b).length,
           });
         }
         notarios.push(n);
@@ -547,7 +566,8 @@ function poblar(e: Base): Escenario {
   });
   // Con muchos vehículos, salen más seguido (todos salen en 1,5 min como máximo).
   const paso = Math.min(3_500, 90_000 / Math.max(e.buses.length, 1));
-  e.buses.forEach((b, i) => (b.retraso = Math.round(i * paso + (b.retraso % 1_000))));
+  // Antes de salir, cada vehículo pasa DESPACHO_MS en su línea del CDL recibiendo sus maletas.
+  e.buses.forEach((b, i) => (b.retraso = DESPACHO_MS + Math.round(i * paso + (b.retraso % 1_000))));
   return { ...e, notarios, maletas, choferes };
 }
 
@@ -775,18 +795,30 @@ function momentoEn(b: Bus, frac: number): number {
   return hi;
 }
 
+/**
+ * Despacho del CDL: en los DESPACHO_MS antes de que salga su vehículo, la
+ * línea entrega sus maletas a los notarios una por una.
+ */
+function despachoMaleta(m: MaletaDemo): number {
+  const b = m.notario.bus;
+  return inicio() + b.retraso - DESPACHO_MS + Math.round((m.orden * DESPACHO_MS * 0.9) / Math.max(b.maletas, 1));
+}
+
 function estadoMaleta(m: MaletaDemo, t: number): string {
+  if (t < despachoMaleta(m)) return 'registrada';
   const a = avance(m.notario.bus, t);
   if (a <= 0) return 'en_custodia';
   return a < m.notario.frac ? 'en_camino' : 'en_recinto';
 }
 
 const ETIQUETA_MALETA: Record<string, string> = {
+  registrada: 'Registrada en el CDL',
   en_custodia: 'En custodia',
   en_camino: 'En camino / bus',
   en_recinto: 'En recinto',
 };
 const SIGUIENTE: Record<string, [string, string]> = {
+  registrada: ['salida_cdl', 'Salida del CDL'],
   en_custodia: ['en_camino', 'En camino / en bus'],
   en_camino: ['llegada_recinto', 'Llegada al recinto electoral'],
   en_recinto: ['salida_recinto', 'Salida del recinto'],
@@ -812,8 +844,9 @@ function eventosMaleta(e: Escenario, m: MaletaDemo, t: number) {
   });
   const lista = [
     ev(1, 'registro', ini - 2 * 3600_000, null, 'registrada', cdlDe(e, b).lat, cdlDe(e, b).lon, `Mesa ${m.mesa}`),
-    ev(2, 'salida_cdl', ini - 20 * 60_000, 'registrada', 'en_custodia', cdlDe(e, b).lat, cdlDe(e, b).lon),
   ];
+  const despacho = despachoMaleta(m);
+  if (t >= despacho) lista.push(ev(2, 'salida_cdl', despacho, 'registrada', 'en_custodia', cdlDe(e, b).lat, cdlDe(e, b).lon, `Entregada a ${nombre}`));
   if (t >= salida) lista.push(ev(3, 'en_camino', salida, 'en_custodia', 'en_camino', cdlDe(e, b).lat, cdlDe(e, b).lon, `Vehículo ${b.placa}`));
   const llegada = momentoEn(b, m.notario.frac);
   if (avance(b, t) >= m.notario.frac) lista.push(ev(4, 'llegada_recinto', llegada, 'en_camino', 'en_recinto', m.notario.parada.lat, m.notario.parada.lon));
@@ -955,6 +988,33 @@ function paginar<T>(lista: T[], q: URLSearchParams) {
 
 const sinAcentos = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/**
+ * Corte de conexión de prueba: dos de cada tres notarios pierden la señal a
+ * mitad de camino (del 35 % al 60 % del viaje) y la recuperan antes de llegar.
+ * Mientras tanto el celular guarda sus puntos y los envía al volver.
+ */
+function corteDemo(n: NotarioDemo, t: number) {
+  let h = 0;
+  for (const c of n.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  if (h % 3 === 0) return [];
+  const salida = inicio() + n.bus.retraso;
+  const llegada = momentoEn(n.bus, n.frac);
+  const desde = salida + (llegada - salida) * 0.35;
+  const hasta = salida + (llegada - salida) * 0.6;
+  if (t < desde) return [];
+  const enCurso = t < hasta;
+  const fin = enCurso ? t : hasta;
+  return [{
+    inicio: desde,
+    fin,
+    duracionMs: fin - desde,
+    puntos: Math.max(1, Math.round((fin - desde) / PASO_MS)),
+    enviadoEn: enCurso ? null : hasta + 2_000,
+    enCurso,
+    segmento: 1,
+  }];
+}
+
 function cronologia(e: Escenario, n: NotarioDemo, t: number, fecha: string) {
   const b = n.bus;
   const pts = puntosNotario(n, t);
@@ -977,6 +1037,7 @@ function cronologia(e: Escenario, n: NotarioDemo, t: number, fecha: string) {
     segmentos.push({ tipo: 'parada', inicio: llegada, fin: Math.max(llegada, t), lat: u.lat, lon: u.lon, puntos: 1, lugar: u.nombre, lugarTipo: 'recinto', cerca: null });
   }
   const eventos = [{ clase: 'notario', tipo: 'inicio_recorrido', detalle: null, referencia: null, ts: salida, segmento: 0 }];
+  const cortes = corteDemo(n, t);
   if (a > 0) eventos.push({ clase: 'maleta', tipo: 'en_camino', detalle: `${n.mesas.length} maletas`, referencia: null, ts: salida, segmento: 1 });
   if (a >= 1) eventos.push({ clase: 'maleta', tipo: 'llegada_recinto', detalle: `${n.mesas.length} maletas`, referencia: null, ts: llegada, segmento: 2 });
   return {
@@ -991,14 +1052,116 @@ function cronologia(e: Escenario, n: NotarioDemo, t: number, fecha: string) {
       puntos: recorrido.length,
       inicio: ini,
       fin: recorrido[recorrido.length - 1]?.[2] ?? t,
+      cortes: cortes.length,
+      sinConexionMin: Math.round(cortes.reduce((s, c) => s + c.duracionMs, 0) / 60_000),
     },
     segmentos,
     eventos: eventos.filter((x) => x.ts <= t),
+    sinConexion: cortes,
     recorrido,
   };
 }
 
 // --------------------------------------------------------------- respuestas
+
+// ------------------------------------------------------ despacho del CDL
+
+/** Líneas de despacho del CDL: cada vehículo se despacha por una de ellas. */
+const LINEAS_CDL = 6;
+const lineaDe = (e: Escenario, b: Bus) => (e.buses.indexOf(b) % LINEAS_CDL) + 1;
+
+function operadoresCdl(e: Escenario) {
+  const r = azar(4242);
+  const ini = inicio();
+  return Array.from({ length: LINEAS_CDL }, (_, i) => {
+    const bus = e.buses.find((b) => lineaDe(e, b) === i + 1);
+    return {
+      id: `de400000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      nombre: `${NOMBRES[Math.floor(r() * NOMBRES.length)]} ${APELLIDOS[Math.floor(r() * APELLIDOS.length)]} ${APELLIDOS[Math.floor(r() * APELLIDOS.length)]}`,
+      carnet: String(4_000_000 + Math.floor(r() * 5_000_000)),
+      linea: i + 1,
+      circunscripcion: bus?.circunscripcion ?? 25,
+      cdl_id: null,
+      cdl_codigo: 'CDL',
+      cdl_nombre: bus ? cdlDe(e, bus).nombre : e.cdl.nombre,
+      activo: true,
+      creado_en: new Date(ini - 3 * 24 * 3600_000).toISOString(),
+      ultimo_acceso: new Date(ini - 3 * 3600_000).toISOString(),
+    };
+  });
+}
+
+type EscaneoCdl = {
+  id: string;
+  operador_id: string;
+  operador_nombre: string;
+  linea: number;
+  circunscripcion: number;
+  cdl_id: null;
+  cdl_codigo: string;
+  codigo: string;
+  modo: string;
+  tipo: string;
+  estado_anterior: string | null;
+  estado_nuevo: string | null;
+  exitoso: boolean;
+  mensaje: string;
+  distancia_m: number;
+  latitud: number;
+  longitud: number;
+  creado_en: string;
+};
+
+/**
+ * Escaneos de las líneas de despacho hasta el momento `t`: el armado de cada
+ * maleta, su entrega al notario y la subida al vehículo. Algunas maletas se
+ * escanean dos veces por error, y de vez en cuando llega un QR que no es del
+ * sistema: el panel los muestra como «Duplicado» y «Error».
+ */
+function escaneosCdl(e: Escenario, t: number): EscaneoCdl[] {
+  const ops = operadoresCdl(e);
+  const ini = inicio();
+  const lista: EscaneoCdl[] = [];
+  e.maletas.forEach((m, i) => {
+    const b = m.notario.bus;
+    const linea = lineaDe(e, b);
+    const op = ops[linea - 1];
+    const cdl = cdlDe(e, b);
+    const nombre = `${m.notario.nombres} ${m.notario.apellidos}`;
+    const r = azar(i * 7919 + 17);
+    const escaneo = (k: number, ts: number, tipo: string, ant: string | null, nue: string | null, exitoso: boolean, mensaje: string, codigo = m.codigo) => {
+      if (ts > t) return;
+      lista.push({
+        id: `${m.id}-cdl-${k}`,
+        operador_id: op.id,
+        operador_nombre: op.nombre,
+        linea,
+        circunscripcion: b.circunscripcion ?? 25,
+        cdl_id: null,
+        cdl_codigo: 'CDL',
+        codigo,
+        modo: 'qr',
+        tipo,
+        estado_anterior: ant,
+        estado_nuevo: nue,
+        exitoso,
+        mensaje,
+        distancia_m: Math.round(5 + r() * 40),
+        latitud: cdl.lat,
+        longitud: cdl.lon,
+        creado_en: new Date(ts).toISOString(),
+      });
+    };
+    escaneo(1, ini - 2 * 3600_000 + i * 4_000, 'registro', null, 'registrada', true, `Maleta ${m.codigo} armada: mesa ${m.mesa}.`);
+    const despacho = despachoMaleta(m);
+    escaneo(2, despacho, 'salida_cdl', 'registrada', 'en_custodia', true, `Entregada a ${nombre} (CI ${m.notario.ci}).`);
+    if (i % 23 === 7) escaneo(3, despacho + 800, 'duplicado', 'en_custodia', null, false, `La maleta ${m.codigo} ya fue entregada a ${nombre}.`);
+    if (i % 41 === 13) escaneo(4, despacho + 1_100, 'error', null, null, false, 'El código no es un QR firmado del SMRE.', `QR-${String(1000 + i)}`);
+    const salida = ini + b.retraso;
+    escaneo(5, salida + Math.min(m.orden, 38) * 200, 'en_camino', 'en_custodia', 'en_camino', true, `Cargada en el vehículo ${b.placa}.`);
+  });
+  return lista.sort((a, b) => Date.parse(b.creado_en) - Date.parse(a.creado_en));
+}
 
 function responder(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
@@ -1130,7 +1293,7 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
     const c = (x: string) => e.maletas.filter((m) => estadoMaleta(m, t) === x).length;
     return responder({
       total: e.maletas.length,
-      registradas: 0,
+      registradas: c('registrada'),
       en_custodia: c('en_custodia'),
       en_camino: c('en_camino'),
       en_recinto: c('en_recinto'),
@@ -1196,6 +1359,49 @@ export async function respuestaDemo(path: string, init: RequestInit, real: Fetch
     const b = e.notarios.find((x) => x.id === tl[1]);
     if (!b) return responder({ message: 'Sin datos de ese celular en la demo.' }, 404);
     return responder(cronologia(e, b, t, q.get('fecha') || new Date(t).toISOString().slice(0, 10)));
+  }
+
+  // --------------------------------------------------- despacho del CDL
+  if (ruta === '/cdl/operadores') return responder(operadoresCdl(e));
+  if (ruta === '/cdl/escaneos') {
+    const lin = q.get('linea');
+    const circ = q.get('circunscripcion');
+    const est = (q.get('estado') || '').toLowerCase();
+    const texto = sinAcentos(q.get('q') || '');
+    const lim = Math.min(Math.max(Number(q.get('limit')) || 100, 1), 1000);
+    return responder(
+      escaneosCdl(e, t)
+        .filter(
+          (s) =>
+            (!lin || String(s.linea) === lin) &&
+            (!circ || String(s.circunscripcion) === circ) &&
+            (!est || s.tipo.includes(est) || (s.estado_nuevo ?? '').includes(est)) &&
+            (!texto || sinAcentos(`${s.codigo} ${s.operador_nombre}`).includes(texto)),
+        )
+        .slice(0, lim),
+    );
+  }
+  if (ruta === '/cdl/resumen') {
+    const desde = t - 24 * 3600_000;
+    const lista = escaneosCdl(e, t).filter((s) => Date.parse(s.creado_en) >= desde);
+    const porLinea = new Map<number, typeof lista>();
+    lista.forEach((s) => porLinea.set(s.linea, [...(porLinea.get(s.linea) ?? []), s]));
+    const ok = (l: typeof lista, tipo?: string) => l.filter((s) => s.exitoso && (!tipo || s.tipo === tipo)).length;
+    return responder({
+      lineas: Array.from(porLinea.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([linea, l]) => ({
+          linea,
+          total: l.length,
+          exitosos: ok(l),
+          registros: ok(l, 'registro'),
+          salidas: ok(l, 'salida_cdl'),
+          en_camino: ok(l, 'en_camino'),
+          errores: l.filter((s) => !s.exitoso).length,
+          ultimo: l[0]?.creado_en ?? null,
+        })),
+      total: { total: lista.length, exitosos: ok(lista), errores: lista.filter((s) => !s.exitoso).length },
+    });
   }
 
   return responder({ message: 'Esta sección todavía no tiene datos de demostración.' }, 503);

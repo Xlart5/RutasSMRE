@@ -124,7 +124,7 @@ const MIMES_PERMITIDOS = [
  * Comprueba la firma real del archivo, no solo el Content-Type que declara el
  * cliente. Evita subir HTML/ejecutables disfrazados de imagen o PDF.
  */
-function firmaValida(buffer: Buffer, mimetype: string): boolean {
+export function firmaValida(buffer: Buffer, mimetype: string): boolean {
   if (!buffer || buffer.length < 12) return false;
   switch (mimetype) {
     case 'image/jpeg':
@@ -204,7 +204,12 @@ export class MaletasService {
   // ---------- Firma del QR ----------
 
   private secreto(): string {
-    return process.env.QR_SECRET || 'smre-qr-2026-cambiar-en-produccion';
+    const s = process.env.QR_SECRET;
+    if (!s && process.env.NODE_ENV === 'production') {
+      // Con el valor por defecto cualquiera podría firmar maletas falsas.
+      throw new Error('QR_SECRET es obligatorio en producción');
+    }
+    return s || 'smre-qr-2026-cambiar-en-produccion';
   }
 
   private firmar(codigo: string): string {
@@ -219,13 +224,17 @@ export class MaletasService {
     return `SMRE1|${codigo}|${this.firmar(codigo)}`;
   }
 
-  private codigoDesdePayload(payload: string): string | null {
+  /**
+   * Código de la maleta a partir del QR. El ingreso manual (el código impreso,
+   * sin firma) solo sirve para buscar maletas que ya existen: para darlas de
+   * alta se exige el QR firmado, si no cualquiera inventaría maletas.
+   */
+  private codigoDesdePayload(payload: string, permitirManual = true): string | null {
     const texto = String(payload || '').trim();
     if (!texto) return null;
     const partes = texto.split('|');
-    // Ingreso manual: el responsable escribe el código impreso en la maleta,
-    // que no incluye la firma. Se acepta tal cual (es aleatorio y no adivinable).
     if (partes.length !== 3 || partes[0] !== 'SMRE1') {
+      if (!permitirManual) return null;
       return /^[A-Z0-9-]{6,40}$/.test(texto) ? texto.toUpperCase() : null;
     }
     const codigo = partes[1];
@@ -631,10 +640,10 @@ export class MaletasService {
     dto: RegistrarMaletaDto,
     actor: string,
   ): Promise<any> {
-    const codigo = this.codigoDesdePayload(dto.payload);
+    const codigo = this.codigoDesdePayload(dto.payload, false);
     if (!codigo) {
       throw new BadRequestException(
-        'QR inválido: la firma no coincide con un código emitido por el SMRE',
+        'QR inválido: para registrar una maleta escanee su QR (el código escrito a mano no basta); la firma debe ser de un código emitido por el SMRE',
       );
     }
 
@@ -1147,6 +1156,11 @@ export class MaletasService {
     const ajena = await this.ajenaParaNotario(actual.id, usuario);
     if (ajena) throw new ForbiddenException(ajena);
     const notario = await this.notarioDelUsuario(usuario);
+    // Un celular de notario sin notario activo no puede mover maletas: sin él
+    // no se aplicarían las reglas de maleta ajena, cupo ni abordaje.
+    if (usuario?.tipo === 'dispositivo' && usuario?.rol === 'chofer' && !notario) {
+      throw new ForbiddenException('Este celular no está vinculado a un notario activo.');
+    }
     if (notario) {
       // Versiones anteriores de la app marcaban "salida del CDL": ahora el
       // notario sube la maleta al bus. El recinto lo decide su llegada.

@@ -1,3 +1,4 @@
+import { SinHtml } from '../../common/sin-html';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -53,11 +54,13 @@ export class EventoMaletaDto {
   @IsOptional()
   @IsString()
   @Length(0, 30)
+  @SinHtml()
   transporte?: string;
 
   @IsOptional()
   @IsString()
   @Length(0, 500)
+  @SinHtml()
   observaciones?: string;
 
   /**

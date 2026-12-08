@@ -200,6 +200,21 @@ export class AlertasService {
   }
 
   /**
+   * El sistema operativo marcó la ubicación como simulada (app de GPS falso u
+   * opciones de desarrollador). Las geocercas y el recorrido de ese celular
+   * dejan de ser confiables: el TED debe verificarlo.
+   */
+  async alertarUbicacionSimulada(p: PuntoGpsDto, cantidad: number): Promise<any | null> {
+    return this.crearAlerta(
+      'gps_simulado',
+      'alta',
+      p,
+      `El celular envió ${cantidad} ${cantidad === 1 ? 'posición simulada' : 'posiciones simuladas'} (posible app de GPS falso)`,
+      { cantidad, latitud: p.latitud, longitud: p.longitud, timestampEvento: p.timestampEvento },
+    );
+  }
+
+  /**
    * Alerta manual (SOS / observación) desde la app del chofer.
    * Se guarda como alerta abierta para que el panel del TED la vea al instante.
    */

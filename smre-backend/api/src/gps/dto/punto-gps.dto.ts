@@ -58,4 +58,9 @@ export class PuntoGpsDto {
 
   @IsDateString()
   timestampEvento: string;
+
+  /** El celular marcó la ubicación como simulada (app de GPS falso). */
+  @IsOptional()
+  @IsBoolean()
+  simulado?: boolean;
 }

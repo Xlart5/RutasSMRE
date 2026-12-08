@@ -176,6 +176,19 @@ export class DispositivosService implements OnModuleInit {
    * rechaza: el IMEI está vinculado a otro teléfono.
    */
   async registrar(dto: RegistrarDispositivoDto) {
+    // Primero el padrón y el código de activación: sin ellos no se registra
+    // el celular ni se emite token (antes bastaba con conocer el CI).
+    const choferId = this.uuidChofer(dto.imei.trim());
+    if (String(dto.choferId).toLowerCase() !== choferId) {
+      throw new BadRequestException(
+        'El identificador del chofer no corresponde al dispositivo. Reinstale la app y vuelva a registrarse.',
+      );
+    }
+    await this.notarios.autorizarRegistro({
+      ci: dto.carnet,
+      choferId,
+      codigo: dto.codigoActivacion,
+    });
     const resultado = await this.registrarDispositivo(dto);
     const d = resultado.dispositivo;
     // El móvil pertenece a un notario electoral: se crea o vincula por CI.
@@ -195,6 +208,11 @@ export class DispositivosService implements OnModuleInit {
       domicilioLat: dto.domicilioLat,
       domicilioLon: dto.domicilioLon,
     });
+    if (!notario.vinculado) {
+      // Sin notario vinculado el token no serviría (el guard lo rechaza):
+      // mejor decirlo ahora con el motivo.
+      throw new ConflictException(notario.mensaje);
+    }
     return { ...resultado, notario };
   }
 
@@ -304,6 +322,18 @@ export class DispositivosService implements OnModuleInit {
       throw new ForbiddenException(
         `Este IMEI pertenece a otro teléfono (…${fila.imei_ultimos}). ` +
           'Por seguridad solo puede usarse en el dispositivo original.',
+      );
+    }
+    // Sin notario activo (desvinculado o dado de baja) no se renueva el token:
+    // la app muestra el aviso y lleva al registro con código de activación.
+    const vinculo = await this.db.pool.query(
+      `SELECT 1 FROM notarios WHERE chofer_id = $1 AND estado <> 'baja' LIMIT 1`,
+      [fila.chofer_id],
+    );
+    if (!vinculo.rowCount) {
+      throw new ForbiddenException(
+        'Este celular ya no está vinculado a un notario activo. ' +
+          'Vuelva al registro e ingrese el código de activación que le entregó el TED.',
       );
     }
     const r = await this.db.pool.query(

@@ -5,6 +5,7 @@ export const TIPO_ALERTA: Record<string, string> = {
   exceso_velocidad: 'Exceso de velocidad',
   bateria_baja: 'Batería baja',
   gps_impreciso: 'GPS impreciso',
+  gps_simulado: 'GPS simulado',
   maleta_no_asignada: 'Maleta no asignada',
   ruta_desviada: 'Desvío de ruta',
   maleta_fuera_del_recinto: 'Maleta fuera del recinto',

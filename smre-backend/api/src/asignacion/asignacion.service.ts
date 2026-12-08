@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
+import { celdaCsv } from '../common/csv';
 import {
   GenerarAsignacionDto,
   ImportarMesasDto,
@@ -504,10 +505,7 @@ export class AsignacionService implements OnModuleInit {
       'ci', 'apellidos', 'nombres', 'telefono', 'provincia_notario', 'codigo', 'recinto',
       'municipio', 'provincia', 'mesa', 'maleta', 'distancia_km',
     ];
-    const celda = (v: unknown) => {
-      const t = v == null ? '' : String(v);
-      return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-    };
+    const celda = (v: unknown) => celdaCsv(v);
     const lineas = [
       'CI;Apellidos;Nombres;Teléfono;Provincia del notario;Código recinto;Recinto;Municipio;Provincia;Mesa;Maleta (QR);Distancia km',
       ...r.rows.map((f) => columnas.map((k) => celda(f[k])).join(';')),

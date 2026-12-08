@@ -85,10 +85,67 @@ test('1. la API responde y la base es la de pruebas (vacía de notarios)', async
   [e.r1, e.r2, e.r3] = cercanos;
 });
 
+/** Registro del celular como lo envía la app (sin el código de activación). */
+const registroApp = (i, recinto, extra = {}) => {
+  const imei = `35999000000000${i}`;
+  return {
+    imei,
+    choferId: uuidChofer(imei),
+    fingerprint: `e2e-huella-${i}`,
+    nombre: `E2E Notario ${i}`,
+    cargo: 'Notario electoral',
+    carnet: `E2E-${i}`,
+    circunscripcion: recinto.circunscripcion,
+    municipio: recinto.municipio,
+    provincia: recinto.provincia,
+    ...extra,
+  };
+};
+
+test('2a. el celular no se registra sin padrón ni código de activación (H-02)', async () => {
+  // CI que no está en el padrón: ya no se crean notarios desde la app.
+  let r = await api('POST', '/dispositivos/registrar', registroApp(9, e.r1, { carnet: 'E2E-FUERA' }));
+  assert.equal(r.status, 403, JSON.stringify(r.datos));
+  // Nombre con etiquetas HTML (XSS almacenado en el mapa, H-01).
+  r = await api('POST', '/dispositivos/registrar', registroApp(9, e.r1, { nombre: '<img src=x onerror=alert(1)>' }));
+  assert.equal(r.status, 400, JSON.stringify(r.datos));
+
+  // El TED registra a los notarios en el padrón.
+  for (const i of [1, 2]) {
+    await ok('POST', '/notarios', { ci: `E2E-${i}`, nombres: `E2E ${i}`, apellidos: 'Prueba' });
+  }
+  const sinCodigo = await api('POST', '/dispositivos/registrar', registroApp(1, e.r1));
+  assert.equal(sinCodigo.status, 403, 'sin código emitido no hay registro');
+
+  // Códigos de activación para los notarios sin celular.
+  const lote = await ok('POST', '/notarios/codigos-activacion', { soloSinCodigo: true });
+  e.codigos = Object.fromEntries(lote.codigos.map((c) => [c.ci, c.codigo]));
+  assert.match(e.codigos['E2E-1'], /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  const malo = await api('POST', '/dispositivos/registrar', registroApp(1, e.r1, { codigoActivacion: 'AAAA-AAAA' }));
+  assert.equal(malo.status, 403);
+  assert.match(malo.datos.message, /incorrecto/);
+  // El código de un notario no sirve para otro CI.
+  const ajeno = await api('POST', '/dispositivos/registrar', registroApp(1, e.r1, { codigoActivacion: e.codigos['E2E-2'] }));
+  assert.equal(ajeno.status, 403);
+});
+
+test('2b. no se dan de alta maletas con un código sin firma (H-04)', async () => {
+  const r = await api('POST', '/maletas/registrar', {
+    payload: 'MALETA-INVENTADA-001',
+    cdlId: Number(e.cdl.id),
+    latitud: -17.39,
+    longitud: -66.15,
+  });
+  assert.equal(r.status, 400, JSON.stringify(r.datos));
+  assert.match(r.datos.message, /QR/);
+});
+
 test('2. dos notarios se registran desde la app con su domicilio', async () => {
   for (const [i, recinto] of [[1, e.r1], [2, e.r2]]) {
     const imei = `35999000000000${i}`;
     const reg = await ok('POST', '/dispositivos/registrar', {
+      codigoActivacion: e.codigos[`E2E-${i}`].toLowerCase(),
       imei,
       choferId: uuidChofer(imei),
       fingerprint: `e2e-huella-${i}`,
@@ -111,6 +168,16 @@ test('2. dos notarios se registran desde la app con su domicilio', async () => {
   }
   const lista = await ok('GET', '/notarios?q=E2E-');
   assert.equal((lista.items ?? lista).length, 2);
+
+  // El código es de un solo uso: otro teléfono no puede reutilizarlo.
+  const reuso = await api('POST', '/dispositivos/registrar', {
+    ...registroApp(7, e.r1, { carnet: 'E2E-1' }),
+    codigoActivacion: e.codigos['E2E-1'],
+  });
+  assert.equal(reuso.status, 409, JSON.stringify(reuso.datos));
+  // El mismo celular puede volver a registrarse sin código (reinstalación).
+  const otraVez = await api('POST', '/dispositivos/registrar', registroApp(1, e.r1));
+  assert.equal(otraVez.status, 201, JSON.stringify(otraVez.datos));
 });
 
 test('3. maletas por recinto (dato del OEP) y maletas registradas sin recinto', async () => {

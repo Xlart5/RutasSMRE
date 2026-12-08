@@ -46,6 +46,7 @@ class RegistroStore(private val context: Context) {
         val domicilioDireccion = stringPreferencesKey("domicilio_direccion")
         val domicilioLat = doublePreferencesKey("domicilio_lat")
         val domicilioLon = doublePreferencesKey("domicilio_lon")
+        val codigoActivacion = stringPreferencesKey("codigo_activacion")
     }
 
     val registro: Flow<Registro?> = context.smreDataStore.data.map { p ->
@@ -70,6 +71,7 @@ class RegistroStore(private val context: Context) {
             domicilioDireccion = p[K.domicilioDireccion] ?: "",
             domicilioLat = p[K.domicilioLat],
             domicilioLon = p[K.domicilioLon],
+            codigoActivacion = p[K.codigoActivacion] ?: "",
         )
     }
 
@@ -103,6 +105,9 @@ class RegistroStore(private val context: Context) {
             p[K.telefono] = registro.telefono
             p[K.correo] = registro.correo
             p[K.domicilioDireccion] = registro.domicilioDireccion
+            // Ya usado en el servidor no sirve de nada: solo se guarda mientras
+            // el alta esté pendiente (registro sin señal).
+            if (servidorOk) p.remove(K.codigoActivacion) else p[K.codigoActivacion] = registro.codigoActivacion
             val lat = registro.domicilioLat
             val lon = registro.domicilioLon
             if (lat != null && lon != null) {
@@ -119,6 +124,7 @@ class RegistroStore(private val context: Context) {
         context.smreDataStore.edit { p ->
             p[K.servidorOk] = true
             p[K.registroPendiente] = false
+            p.remove(K.codigoActivacion)
         }
     }
 

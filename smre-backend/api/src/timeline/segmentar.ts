@@ -143,6 +143,65 @@ export function segmentar(entrada: PuntoCrono[], op: OpcionesCrono = {}): { punt
   return { puntos, segmentos };
 }
 
+/** Punto con el estado de la conexión del celular cuando se capturó. */
+export type PuntoConexion = {
+  ts: number;
+  /** false: el celular no tenía internet y guardó el punto en su cola. */
+  conectado?: boolean | null;
+  /** Cuándo llegó el punto al servidor (ms epoch). */
+  recibido?: number | null;
+};
+
+export type TramoSinConexion = {
+  /** Primer punto capturado sin conexión. */
+  inicio: number;
+  /** Primer punto capturado de nuevo con conexión (o el último sin ella, si sigue así). */
+  fin: number;
+  duracionMs: number;
+  /** Puntos que el celular guardó en su cola durante el corte. */
+  puntos: number;
+  /** Cuándo llegó al servidor el primero de esos puntos (el envío de la cola). */
+  enviadoEn: number | null;
+  /** true si el último punto del día todavía es sin conexión. */
+  enCurso: boolean;
+};
+
+/**
+ * Tramos en que el celular perdió la conexión: puntos seguidos capturados con
+ * `conectado = false`. El tramo termina con el primer punto capturado otra vez
+ * con conexión. Se ignoran cortes más cortos que `minMs`, salvo el que sigue
+ * en curso.
+ */
+export function tramosSinConexion(entrada: PuntoConexion[], minMs = 60_000): TramoSinConexion[] {
+  const puntos = entrada.filter((p) => Number.isFinite(p.ts)).sort((a, b) => a.ts - b.ts);
+  const tramos: TramoSinConexion[] = [];
+  let actual: { inicio: number; ultimo: number; puntos: number; enviadoEn: number | null } | null = null;
+
+  const cerrar = (fin: number, enCurso: boolean) => {
+    if (!actual) return;
+    const duracionMs = fin - actual.inicio;
+    if (enCurso || duracionMs >= minMs) {
+      tramos.push({ inicio: actual.inicio, fin, duracionMs, puntos: actual.puntos, enviadoEn: actual.enviadoEn, enCurso });
+    }
+    actual = null;
+  };
+
+  for (const p of puntos) {
+    if (p.conectado === false) {
+      if (!actual) actual = { inicio: p.ts, ultimo: p.ts, puntos: 0, enviadoEn: null };
+      actual.ultimo = p.ts;
+      actual.puntos++;
+      if (p.recibido != null && Number.isFinite(p.recibido)) {
+        actual.enviadoEn = actual.enviadoEn == null ? p.recibido : Math.min(actual.enviadoEn, p.recibido);
+      }
+    } else if (actual) {
+      cerrar(p.ts, false);
+    }
+  }
+  if (actual) cerrar((actual as { ultimo: number }).ultimo, true);
+  return tramos;
+}
+
 /** Resumen del día. */
 export function resumir(segmentos: Segmento[]) {
   const tray = segmentos.filter((s): s is Trayecto => s.tipo === 'trayecto');

@@ -39,9 +39,31 @@ type Notario = {
   recinto_codigo: string | null;
   recinto_nombre: string | null;
   app_vinculada: boolean;
+  codigo_vigente?: boolean;
+  activacion_emitida_en?: string | null;
+  activacion_intentos?: number;
   estado: string;
   observaciones: string | null;
 };
+
+/** Intentos fallidos con los que el servidor bloquea un código de activación. */
+const MAX_INTENTOS_ACTIVACION = 10;
+
+/** Celda CSV segura: comillas escapadas y sin fórmulas de Excel (=, +, -, @). */
+function celdaCsv(v: unknown): string {
+  let t = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+
+async function mensajeError(r: Response, porDefecto: string): Promise<string> {
+  try {
+    const j = await r.json();
+    return Array.isArray(j?.message) ? j.message.join(' · ') : j?.message ?? porDefecto;
+  } catch {
+    return porDefecto;
+  }
+}
 
 type Resumen = {
   total: number;
@@ -405,6 +427,77 @@ export default function NotariosPage() {
     recargar();
   };
 
+  /** Código de activación de un notario: se muestra una sola vez. */
+  const emitirCodigo = async (n: Notario) => {
+    const aviso = n.codigo_vigente
+      ? `${n.nombres} ya tiene un código emitido. Si emite otro, el anterior deja de servir. ¿Continuar?`
+      : `¿Emitir el código de activación de ${n.nombres} ${n.apellidos}?`;
+    if (!window.confirm(aviso)) return;
+    setError(null);
+    setAviso(null);
+    const r = await apiFetch(`/notarios/${n.id}/codigo-activacion`, { method: 'POST' });
+    if (!r.ok) {
+      setError(await mensajeError(r, 'No se pudo emitir el código'));
+      return;
+    }
+    const j = await r.json();
+    if (j?.demo) {
+      setAviso(j.mensaje);
+      return;
+    }
+    setAviso(
+      `Código de activación de ${j.nombres} ${j.apellidos} (CI ${j.ci}): ${j.codigo}. ` +
+        'Entrégueselo en persona; no se volverá a mostrar.',
+    );
+    recargar();
+  };
+
+  /** Códigos para todos los notarios sin celular vinculado, en un CSV para imprimir. */
+  const emitirCodigosPendientes = async () => {
+    if (
+      !window.confirm(
+        'Se emitirá un código de activación para cada notario activo sin celular vinculado que aún no tenga uno. ' +
+          'Los códigos se descargan en un CSV una sola vez. ¿Continuar?',
+      )
+    )
+      return;
+    setError(null);
+    setAviso(null);
+    const r = await apiFetch('/notarios/codigos-activacion', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ soloSinCodigo: true }),
+    });
+    if (!r.ok) {
+      setError(await mensajeError(r, 'No se pudieron emitir los códigos'));
+      return;
+    }
+    const j = (await r.json()) as {
+      emitidos: number;
+      codigos: Array<{ ci: string; nombres: string; apellidos: string; municipio: string | null; recinto: string | null; codigo: string }>;
+    };
+    if ((j as any).demo) {
+      setAviso((j as any).mensaje);
+      return;
+    }
+    if (!j.emitidos) {
+      setAviso('Todos los notarios sin celular ya tienen un código emitido. Para reponer uno, use «Código» en su fila.');
+      return;
+    }
+    const lineas = [
+      ['CI', 'Apellidos', 'Nombres', 'Municipio', 'Recinto', 'Código de activación'].join(';'),
+      ...j.codigos.map((c) => [c.ci, c.apellidos, c.nombres, c.municipio, c.recinto, c.codigo].map(celdaCsv).join(';')),
+    ];
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `codigos_activacion_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setAviso(`Se emitieron ${j.emitidos} códigos y se descargó el CSV. Guárdelo en un lugar seguro: no se puede volver a descargar.`);
+    recargar();
+  };
+
   const importar = async (archivo: File) => {
     setImportando(true);
     setReporte(null);
@@ -482,6 +575,11 @@ export default function NotariosPage() {
           <button className="btn btn-outline" onClick={recargar} disabled={cargando}>
             {cargando ? <span className="spinner spinner--dark" /> : 'Actualizar'}
           </button>
+          {esAdmin && (
+            <button className="btn btn-outline" onClick={() => void emitirCodigosPendientes()}>
+              Códigos de activación
+            </button>
+          )}
           {esAdmin && (
             <button className="btn btn-primary" onClick={() => abrirFormulario()}>
               Nuevo notario
@@ -726,19 +824,34 @@ export default function NotariosPage() {
                       )}
                     </td>
                     <td>{n.recinto_nombre ?? '—'}</td>
-                    <td>{n.app_vinculada ? <span className="badge badge-ok">Sí</span> : <span className="badge badge-info">No</span>}</td>
+                    <td>
+                      {n.app_vinculada ? (
+                        <span className="badge badge-ok">Sí</span>
+                      ) : n.codigo_vigente && (n.activacion_intentos ?? 0) >= MAX_INTENTOS_ACTIVACION ? (
+                        <span className="badge badge-danger" title="Demasiados intentos fallidos: emita otro código">Código bloqueado</span>
+                      ) : n.codigo_vigente ? (
+                        <span className="badge badge-warn" title="El notario aún no activó su celular">Código emitido</span>
+                      ) : (
+                        <span className="badge badge-info">No</span>
+                      )}
+                    </td>
                     <td><span className={`badge ${CLASE_ESTADO[n.estado] ?? 'badge-info'}`}>{ESTADOS[n.estado] ?? n.estado}</span></td>
                     {esAdmin && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <button className="btn btn-outline btn-sm" onClick={() => abrirFormulario(n)}>
                           Editar
                         </button>{' '}
+                        {!n.app_vinculada && n.estado !== 'baja' && (
+                          <button className="btn btn-outline btn-sm" onClick={() => void emitirCodigo(n)}>
+                            Código
+                          </button>
+                        )}{' '}
                         {n.app_vinculada && (
                           <button
                             className="btn btn-outline btn-sm"
                             onClick={() =>
                               void accion(n, '/desvincular-app', 'POST',
-                                `¿Desvincular el teléfono de ${n.nombres}? Podrá registrar otro con su CI.`,
+                                `¿Desvincular el teléfono de ${n.nombres}? Para registrar otro necesitará un código de activación nuevo.`,
                                 'Teléfono desvinculado.')
                             }
                           >

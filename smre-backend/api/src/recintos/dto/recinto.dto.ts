@@ -1,3 +1,4 @@
+import { SinHtml } from '../../common/sin-html';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -31,6 +32,7 @@ export class VerificarRecintoDto {
   @Transform(recortar)
   @IsString()
   @Length(0, 1000)
+  @SinHtml()
   observaciones?: string;
 
   @Type(() => Number)
@@ -50,6 +52,7 @@ export class DepurarRecintoDto {
   @Transform(recortar)
   @IsString()
   @Length(5, 500, { message: 'Explique el motivo (5 a 500 caracteres)' })
+  @SinHtml()
   motivo: string;
 }
 
@@ -58,6 +61,7 @@ export class HabilitarRecintoDto {
   @Transform(recortar)
   @IsString()
   @Length(0, 500)
+  @SinHtml()
   observaciones?: string;
 }
 

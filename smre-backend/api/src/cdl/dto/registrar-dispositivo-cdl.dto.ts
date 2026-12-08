@@ -1,3 +1,4 @@
+import { SinHtml } from '../../common/sin-html';
 import { IsString, IsOptional, Length } from 'class-validator';
 
 /** Vinculación única del celular de línea con la credencial del operador. */
@@ -17,5 +18,6 @@ export class RegistrarDispositivoCdlDto {
   @IsOptional()
   @IsString()
   @Length(0, 120)
+  @SinHtml()
   modelo?: string;
 }

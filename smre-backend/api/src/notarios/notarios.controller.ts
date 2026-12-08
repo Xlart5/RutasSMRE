@@ -15,6 +15,7 @@ import {
   ActualizarNotarioDto,
   CrearNotarioDto,
   ImportarNotariosDto,
+  EmitirCodigosDto,
 } from './dto/notario.dto';
 import { NotariosService } from './notarios.service';
 
@@ -97,6 +98,23 @@ export class NotariosController {
   @Delete(':id')
   darDeBaja(@Param('id', uuid) id: string) {
     return this.notarios.darDeBaja(id);
+  }
+
+  /** Código de activación de un notario (se muestra una sola vez). */
+  @Roles('admin')
+  @Post(':id/codigo-activacion')
+  codigoActivacion(@Param('id', uuid) id: string) {
+    return this.notarios.emitirCodigoActivacion(id);
+  }
+
+  /**
+   * Códigos para todos los notarios sin celular vinculado, para imprimir y
+   * entregar. Con `soloSinCodigo` no reemplaza los ya entregados.
+   */
+  @Roles('admin')
+  @Post('codigos-activacion')
+  codigosActivacion(@Body() body: EmitirCodigosDto) {
+    return this.notarios.emitirCodigosPendientes(body?.soloSinCodigo !== false);
   }
 
   @Roles('admin')

@@ -14,12 +14,19 @@ type Segmento =
 
 type Evento = { clase: string; tipo: string; detalle: string | null; referencia: string | null; ts: number; segmento: number | null };
 
+/** Tramo en que el celular perdió la conexión y guardó sus puntos en cola. */
+type Corte = { inicio: number; fin: number; duracionMs: number; puntos: number; enviadoEn: number | null; enCurso: boolean; segmento: number | null };
+
 type Cronologia = {
   fecha: string;
   persona: { nombre: string | null; ci: string | null; recinto: string | null } | null;
-  resumen: { distanciaKm: number; enMovimientoMin: number; detenidoMin: number; paradas: number; trayectos: number; puntos: number; inicio: number | null; fin: number | null };
+  resumen: {
+    distanciaKm: number; enMovimientoMin: number; detenidoMin: number; paradas: number; trayectos: number; puntos: number;
+    inicio: number | null; fin: number | null; cortes?: number; sinConexionMin?: number;
+  };
   segmentos: Segmento[];
   eventos: Evento[];
+  sinConexion?: Corte[];
   recorrido: PuntoRecorrido[];
 };
 
@@ -39,6 +46,9 @@ const EVENTO: Record<string, string> = {
   recinto_no_cumple: 'Verificó su recinto: no cumple',
   inicio_recorrido: 'Inició el recorrido',
 };
+
+/** Duración de un corte: en segundos si fue de menos de un minuto. */
+const duracionCorte = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : duracion(ms));
 
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
 const moverDia = (f: string, d: number) => {
@@ -201,6 +211,13 @@ export default function CronologiaPage() {
             <div className="kpi"><div className="kpi-label">En movimiento</div><div className="kpi-value" style={{ color: 'var(--ok-600)', fontSize: 22 }}>{duracion(r.enMovimientoMin * 60_000)}</div></div>
             <div className="kpi"><div className="kpi-label">Detenido</div><div className="kpi-value" style={{ color: 'var(--gold-600)', fontSize: 22 }}>{duracion(r.detenidoMin * 60_000)}</div></div>
             <div className="kpi"><div className="kpi-label">Paradas</div><div className="kpi-value" style={{ color: 'var(--blue-600)' }}>{r.paradas}</div></div>
+            <div className="kpi">
+              <div className="kpi-label">Sin conexión</div>
+              <div className="kpi-value" style={{ color: r.cortes ? 'var(--danger-500)' : 'var(--ok-600)', fontSize: 22 }}>
+                {r.cortes ? duracionCorte((datos.sinConexion ?? []).reduce((t, c) => t + c.duracionMs, 0)) : 'Nunca'}
+                {r.cortes ? <span style={{ fontSize: 13, fontWeight: 400 }}> · {r.cortes} {r.cortes === 1 ? 'corte' : 'cortes'}</span> : null}
+              </div>
+            </div>
             <div className="kpi"><div className="kpi-label">Primer y último punto</div><div className="kpi-value" style={{ color: 'var(--cyan-600)', fontSize: 20 }}>{r.inicio ? `${horaBo(r.inicio)} – ${horaBo(r.fin!)}` : '—'}</div></div>
           </section>
 
@@ -249,6 +266,7 @@ export default function CronologiaPage() {
                   <div ref={listaRef} style={{ maxHeight: 520, overflowY: 'auto', paddingRight: 4 }}>
                     {datos.segmentos.map((s, i) => {
                       const eventos = datos.eventos.filter((e) => e.segmento === i);
+                      const cortes = (datos.sinConexion ?? []).filter((c) => c.segmento === i);
                       const activo = i === elegido || i === segmentoActual;
                       const esParada = s.tipo === 'parada';
                       if (esParada) numeroParada++;
@@ -290,6 +308,25 @@ export default function CronologiaPage() {
                               <div key={k} style={{ fontSize: 12, marginTop: 4, paddingLeft: 8, borderLeft: '2px solid #c9a227' }}>
                                 <span className="tabular">{horaBo(e.ts)}</span> · {EVENTO[e.tipo] ?? e.tipo}
                                 {e.referencia ? ` · ${e.referencia}` : ''}
+                              </div>
+                            ))}
+                            {cortes.map((c, k) => (
+                              <div
+                                key={`corte-${k}`}
+                                style={{ fontSize: 12, marginTop: 6, padding: '6px 8px', borderRadius: 8, borderLeft: '3px solid var(--danger-500)', background: 'var(--danger-100)' }}
+                              >
+                                <strong>📵 Perdió la conexión a las <span className="tabular">{horaBo(c.inicio)}</span></strong>
+                                <div>
+                                  {c.enCurso ? (
+                                    <>Sigue sin conexión desde hace {duracionCorte(c.duracionMs)}.</>
+                                  ) : (
+                                    <>Volvió a las <span className="tabular">{horaBo(c.fin)}</span> · {duracionCorte(c.duracionMs)} sin conexión</>
+                                  )}
+                                </div>
+                                <div style={{ opacity: 0.85 }}>
+                                  {c.puntos} {c.puntos === 1 ? 'punto guardado' : 'puntos guardados'} en el teléfono
+                                  {c.enviadoEn ? <> · enviados a las <span className="tabular">{horaBo(c.enviadoEn)}</span></> : ' · todavía no se enviaron'}
+                                </div>
                               </div>
                             ))}
                           </button>

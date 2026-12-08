@@ -181,6 +181,7 @@ class TrackingService : Service() {
             conectado = online,
             ts = if (muestra.ts > 0) muestra.ts else ahora,
             enviado = false,
+            simulado = muestra.simulado,
         )
         db.insertarPunto(punto)
 

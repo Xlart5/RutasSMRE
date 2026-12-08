@@ -142,9 +142,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
             if (reg != null) {
                 // El token se refresca en segundo plano: la app debe abrir de
-                // inmediato con los datos locales aunque no haya red.
+                // inmediato con los datos locales aunque no haya red. Se fuerza
+                // la renovación para saber al abrir si el TED lo desvinculó.
                 viewModelScope.launch {
-                    when (val t = repo.asegurarToken(reg)) {
+                    when (val t = repo.asegurarToken(reg, forzar = true)) {
                         is TokenResult.Bloqueado -> bloqueo.value = t.mensaje
                         else -> Unit
                     }
@@ -190,6 +191,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         domicilioDireccion: String,
         domicilioLat: Double?,
         domicilioLon: Double?,
+        codigoActivacion: String,
     ) {
         if (registroUi.value.guardando) return
         val nom = "${nombres.trim()} ${apellidos.trim()}".trim()
@@ -202,6 +204,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (ci.length < 4) {
             registroUi.value = RegistroUiState(error = "Escriba el carnet de identidad.")
+            return
+        }
+        val codigo = codigoActivacion.uppercase().filter { it.isLetterOrDigit() }
+        if (codigo.length != 8) {
+            registroUi.value = RegistroUiState(error = "Escriba el código de activación de 8 caracteres que le entregó el TED.")
             return
         }
         if (domicilioLat == null || domicilioLon == null) {
@@ -245,6 +252,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 domicilioDireccion = domicilioDireccion.trim(),
                 domicilioLat = domicilioLat,
                 domicilioLon = domicilioLon,
+                codigoActivacion = codigo,
             )
 
             when (val r = repo.registrar(reg)) {
@@ -765,7 +773,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val r = llamada()
         if (r.code != 401) return r
         val reg = registro.value ?: store.registroActual() ?: return r
-        return if (repo.asegurarToken(reg, forzar = true) is TokenResult.Ok) llamada() else r
+        return when (val t = repo.asegurarToken(reg, forzar = true)) {
+            is TokenResult.Ok -> llamada()
+            is TokenResult.Bloqueado -> {
+                bloqueo.value = t.mensaje
+                r
+            }
+            else -> r
+        }
     }
 
     private fun leerMiRecinto(j: JSONObject): MiRecinto {
@@ -1156,6 +1171,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             maletaUi.value = MaletaUiState()
             registroUi.value = RegistroUiState()
             mensajes.tryEmit("Registro local eliminado. Puede registrar nuevamente el dispositivo.")
+        }
+    }
+
+    /**
+     * Lleva al registro sin borrar los datos guardados: los puntos GPS y las
+     * maletas que estén en cola se envían cuando el celular vuelva a vincularse.
+     */
+    fun volverAlRegistro() {
+        TrackingService.detener(ctx)
+        viewModelScope.launch {
+            store.limpiarRegistro()
+            bloqueo.value = null
+            iniciado = false
+            registroUi.value = RegistroUiState()
         }
     }
 }

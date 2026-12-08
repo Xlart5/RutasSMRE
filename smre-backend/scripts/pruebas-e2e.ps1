@@ -45,7 +45,7 @@ Push-Location $api
 try {
   npm run build | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'La API no compila' }
-  node --test test/asignacion.test.mjs test/ruteo.test.mjs test/capacidad.test.mjs test/cronologia.test.mjs
+  node --test test/asignacion.test.mjs test/ruteo.test.mjs test/capacidad.test.mjs test/cronologia.test.mjs test/hora.test.mjs test/seguridad.test.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Fallaron pruebas unitarias' }
 } finally { Pop-Location }
 

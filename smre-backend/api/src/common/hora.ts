@@ -23,6 +23,8 @@ export const FUTURO_MAX_MS = 2 * 60_000;
 
 /** Antigüedad máxima aceptada: el celular guarda los datos 7 días. */
 export const ANTIGUEDAD_MAX_MS = 7 * 24 * 60 * 60_000;
+/** Los escaneos de maletas sin señal se aceptan con hasta 24 horas de antigüedad. */
+export const ANTIGUEDAD_MAX_MALETA_MS = 24 * 60 * 60_000;
 
 /** Desfase a partir del cual se avisa al centro de monitoreo. */
 export const DESFASE_ALERTA_MS = 5 * 60_000;
@@ -54,6 +56,7 @@ export function validarHora(
   horaCelular: string | number | Date | null | undefined,
   desfaseMs: number,
   ahora = Date.now(),
+  antiguedadMaxMs = ANTIGUEDAD_MAX_MS,
 ): HoraValidada {
   const base =
     horaCelular instanceof Date ? horaCelular.getTime()
@@ -64,6 +67,6 @@ export function validarHora(
   if (!Number.isFinite(base)) return { ok: false, motivo: 'hora_invalida' };
   const hora = base + desfaseMs;
   if (hora > ahora + FUTURO_MAX_MS) return { ok: false, motivo: 'hora_futura' };
-  if (hora < ahora - ANTIGUEDAD_MAX_MS) return { ok: false, motivo: 'hora_antigua' };
+  if (hora < ahora - antiguedadMaxMs) return { ok: false, motivo: 'hora_antigua' };
   return { ok: true, hora: new Date(hora), corregida: desfaseMs !== 0 };
 }

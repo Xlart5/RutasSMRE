@@ -128,6 +128,7 @@ fun RootScreen(vm: AppViewModel) {
         bloqueo != null -> PantallaBloqueo(
             mensaje = bloqueo!!,
             onReintentar = { vm.reintentarArranque() },
+            onVolverAlRegistro = { vm.volverAlRegistro() },
         )
         registro == null -> OnboardingScreen(vm)
         else -> {
@@ -255,7 +256,7 @@ private fun PantallaCargando() {
 }
 
 @Composable
-private fun PantallaBloqueo(mensaje: String, onReintentar: () -> Unit) {
+private fun PantallaBloqueo(mensaje: String, onReintentar: () -> Unit, onVolverAlRegistro: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -294,7 +295,7 @@ private fun PantallaBloqueo(mensaje: String, onReintentar: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         BotonSecundario(
             texto = "Volver al registro",
-            onClick = onReintentar,
+            onClick = onVolverAlRegistro,
             modifier = Modifier.fillMaxWidth(),
         )
     }

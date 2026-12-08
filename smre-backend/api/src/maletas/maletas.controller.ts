@@ -16,7 +16,7 @@ import { Roles } from '../auth/roles.decorator';
 import { CrearMaletaDto } from './dto/crear-maleta.dto';
 import { CrearRecintoDto } from './dto/crear-recinto.dto';
 import { EventoMaletaDto } from './dto/evento-maleta.dto';
-import { desfaseReloj, validarHora } from '../common/hora';
+import { ANTIGUEDAD_MAX_MALETA_MS, desfaseReloj, validarHora } from '../common/hora';
 import { RegistrarMaletaDto } from './dto/registrar-maleta.dto';
 import { ValidarQrDto } from './dto/validar-qr.dto';
 import { HoraEvento, MaletasService } from './maletas.service';
@@ -148,7 +148,7 @@ export class MaletasController {
   private horaDelEscaneo(dto: EventoMaletaDto, req: any): HoraEvento {
     if (!dto.capturadoEn) return { valor: null, origen: 'servidor' };
     const desfase = desfaseReloj(req);
-    const v = validarHora(dto.capturadoEn, desfase);
+    const v = validarHora(dto.capturadoEn, desfase, Date.now(), ANTIGUEDAD_MAX_MALETA_MS);
     if (!v.ok || !v.hora) return { valor: null, origen: 'servidor', motivo: v.motivo, capturadoEn: dto.capturadoEn };
     return {
       valor: v.hora,

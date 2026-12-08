@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { PuntoCrono, resumir, segmentar, simplificar } from './segmentar';
+import { PuntoConexion, PuntoCrono, resumir, segmentar, simplificar, tramosSinConexion } from './segmentar';
 
 /** Zona horaria del día de la cronología (Bolivia, UTC−4). */
 const ZONA = 'America/La_Paz';
@@ -58,7 +58,8 @@ export class TimelineService {
     const [puntosR, quien] = await Promise.all([
       this.db.pool.query(
         `SELECT latitud AS lat, longitud AS lon, (extract(epoch FROM timestamp_evento) * 1000)::float8 AS ts,
-                velocidad_kmh AS "velocidadKmh", precision_metros AS "precisionM"
+                velocidad_kmh AS "velocidadKmh", precision_metros AS "precisionM",
+                conectado, (extract(epoch FROM fecha_creacion) * 1000)::float8 AS recibido
          FROM puntos_gps
          WHERE chofer_id = $1 AND timestamp_evento >= ${desde} AND timestamp_evento < ${hasta}
          ORDER BY timestamp_evento`,
@@ -78,6 +79,8 @@ export class TimelineService {
     if (!persona?.nombre && !puntosR.rowCount) throw new NotFoundException('Celular sin registro ni puntos');
 
     const { puntos, segmentos } = segmentar(puntosR.rows as PuntoCrono[]);
+    // Cortes de conexión: el celular siguió guardando puntos y los envió al volver la señal.
+    const sinConexion = tramosSinConexion(puntosR.rows as PuntoConexion[]);
 
     // Nombre de cada parada: el recinto o CDL a menos de 200 m; si no, el
     // municipio del recinto más cercano (a menos de 5 km).
@@ -147,9 +150,17 @@ export class TimelineService {
       fecha: dia,
       choferId,
       persona: persona ? { nombre: persona.nombre, ci: persona.ci, recinto: persona.recinto } : null,
-      resumen: { ...resumir(segmentos), puntos: puntos.length, inicio: puntos[0]?.ts ?? null, fin: puntos[puntos.length - 1]?.ts ?? null },
+      resumen: {
+        ...resumir(segmentos),
+        puntos: puntos.length,
+        inicio: puntos[0]?.ts ?? null,
+        fin: puntos[puntos.length - 1]?.ts ?? null,
+        cortes: sinConexion.length,
+        sinConexionMin: Math.round(sinConexion.reduce((t, c) => t + c.duracionMs, 0) / 60_000),
+      },
       segmentos: conNombre,
       eventos: listaEventos.map((e) => ({ ...e, segmento: this.segmentoDe(e.ts, segmentos) })),
+      sinConexion: sinConexion.map((c) => ({ ...c, segmento: this.segmentoDe(c.inicio, segmentos) })),
       // Recorrido para el mapa y la reproducción: [lat, lon, ts] simplificado.
       // El cliente corta los trayectos por tiempo (inicio/fin de cada segmento).
       recorrido: simplificar(puntos, 8).map((p) => [p.lat, p.lon, p.ts]),

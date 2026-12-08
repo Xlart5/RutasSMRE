@@ -10,6 +10,7 @@ import {
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
 import { StorageService } from '../storage/storage.service';
+import { firmaValida } from '../maletas/maletas.service';
 import { CHECKLIST_RECINTO, CLAVES_CHECKLIST } from './checklist';
 import {
   CambiarMesasRecintoDto,
@@ -279,7 +280,7 @@ export class RecintosService implements OnModuleInit {
     }
 
     for (const f of fotos) {
-      if (!MIMES_FOTO[f.mimetype]) {
+      if (!MIMES_FOTO[f.mimetype] || !firmaValida(f.buffer, f.mimetype)) {
         throw new BadRequestException('Las fotos deben ser JPG, PNG o WEBP');
       }
     }

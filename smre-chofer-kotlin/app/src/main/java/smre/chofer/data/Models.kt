@@ -24,6 +24,8 @@ data class Registro(
     val domicilioDireccion: String = "",
     val domicilioLat: Double? = null,
     val domicilioLon: Double? = null,
+    /** Código de un solo uso que entrega el TED (se guarda hasta que el alta llegue al servidor). */
+    val codigoActivacion: String = "",
 )
 
 /** Punto GPS capturado y guardado en la cola local (offline-first). */
@@ -41,6 +43,8 @@ data class Punto(
     val conectado: Boolean,
     val ts: Long,
     val enviado: Boolean,
+    /** Ubicación simulada según Android: se envía para que el TED lo vea. */
+    val simulado: Boolean = false,
 )
 
 /** Alerta local generada por el motor de reglas del teléfono. */

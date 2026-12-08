@@ -1,3 +1,4 @@
+import { SinHtml } from '../../common/sin-html';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -22,6 +23,7 @@ export class CrearAlertaDto {
 
   @IsString()
   @Length(2, 300)
+  @SinHtml()
   mensaje: string;
 
   @IsOptional()

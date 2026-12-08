@@ -14,7 +14,7 @@ import smre.chofer.data.Punto
  * enviarlo, además de alertas y eventos de maletas pendientes.
  */
 class DbHelper(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "smre_chofer.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "smre_chofer.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -32,7 +32,8 @@ class DbHelper(context: Context) :
                 bateria INTEGER,
                 conectado INTEGER NOT NULL,
                 ts INTEGER NOT NULL,
-                enviado INTEGER NOT NULL DEFAULT 0
+                enviado INTEGER NOT NULL DEFAULT 0,
+                simulado INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -75,7 +76,10 @@ class DbHelper(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Primera versión: no hay migraciones todavía.
+        // v2: marca de ubicación simulada en los puntos (se conserva la cola).
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE puntos ADD COLUMN simulado INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     // ---------------------------------------------------------------- puntos
@@ -95,6 +99,7 @@ class DbHelper(context: Context) :
             put("conectado", if (p.conectado) 1 else 0)
             put("ts", p.ts)
             put("enviado", if (p.enviado) 1 else 0)
+            put("simulado", if (p.simulado) 1 else 0)
         }
         writableDatabase.insertWithOnConflict("puntos", null, values, SQLiteDatabase.CONFLICT_IGNORE)
     }
@@ -311,6 +316,7 @@ class DbHelper(context: Context) :
                     conectado = getInt(getColumnIndexOrThrow("conectado")) == 1,
                     ts = getLong(getColumnIndexOrThrow("ts")),
                     enviado = getInt(getColumnIndexOrThrow("enviado")) == 1,
+                    simulado = getColumnIndex("simulado").let { it >= 0 && getInt(it) == 1 },
                 ),
             )
         }

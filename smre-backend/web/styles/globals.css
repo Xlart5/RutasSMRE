@@ -2984,6 +2984,23 @@ kbd {
   transition: transform 0.32s linear;
 }
 
+/* Recinto electoral en el mapa: cuadro con casita, distinto del punto GPS redondo. */
+.leaflet-marker-icon.recinto-marker-wrap {
+  background: none;
+  border: 0;
+}
+.recinto-marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--recinto);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+}
+
 /* Reproductor de historial */
 .player__point {
   font-size: 13px;

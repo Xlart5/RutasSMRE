@@ -71,8 +71,10 @@ class SmreRepository(
                 store.guardarToken(acceso.token, acceso.expiraEn)
                 return RegistroResultado.Ok
             }
+            // El motivo del alta (código incorrecto, CI fuera del padrón, CI de
+            // otro teléfono) es más útil que el del acceso ("no registrado").
             return RegistroResultado.Bloqueado(
-                acceso.mensaje ?: "Este IMEI ya está vinculado a otro dispositivo.",
+                intento.mensaje ?: acceso.mensaje ?: "Este IMEI ya está vinculado a otro dispositivo.",
             )
         }
 

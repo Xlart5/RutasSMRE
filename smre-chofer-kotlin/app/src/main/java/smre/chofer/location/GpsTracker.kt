@@ -23,6 +23,8 @@ data class LocationSample(
     val velocidadKmh: Double,
     val precisionM: Double?,
     val ts: Long,
+    /** Android marcó la ubicación como simulada (app de GPS falso). */
+    val simulado: Boolean = false,
 )
 
 /**
@@ -71,6 +73,7 @@ class GpsTracker(private val context: Context) {
                             velocidadKmh = if (loc.hasSpeed()) (loc.speed * 3.6).coerceAtLeast(0.0) else 0.0,
                             precisionM = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
                             ts = if (loc.time > 0) loc.time else System.currentTimeMillis(),
+                            simulado = esSimulada(loc),
                         ),
                     )
                 }
@@ -142,3 +145,12 @@ class GpsTracker(private val context: Context) {
         const val INTERVALO_REPOSO_MS = 30_000L
     }
 }
+
+/** Ubicación marcada como simulada por el sistema (opciones de desarrollador o app de GPS falso). */
+private fun esSimulada(loc: android.location.Location): Boolean =
+    if (android.os.Build.VERSION.SDK_INT >= 31) {
+        loc.isMock
+    } else {
+        @Suppress("DEPRECATION")
+        loc.isFromMockProvider
+    }

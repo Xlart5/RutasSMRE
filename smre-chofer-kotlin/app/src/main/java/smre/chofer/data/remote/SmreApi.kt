@@ -141,6 +141,8 @@ class SmreApi(private val store: RegistroStore) {
             put("carnet", reg.carnet)
             put("choferId", reg.choferId)
             put("fingerprint", reg.fingerprint)
+            // Código de activación del TED: obligatorio para vincular un celular nuevo.
+            if (reg.codigoActivacion.isNotBlank()) put("codigoActivacion", reg.codigoActivacion)
             // Datos del notario electoral (el servidor crea o vincula su ficha por CI).
             if (reg.nombres.isNotBlank()) put("nombres", reg.nombres)
             if (reg.apellidos.isNotBlank()) put("apellidos", reg.apellidos)
@@ -267,6 +269,7 @@ class SmreApi(private val store: RegistroStore) {
         p.bateria?.let { put("bateriaPct", it) }
         put("conectado", p.conectado)
         put("timestampEvento", Instant.ofEpochMilli(p.ts).toString())
+        if (p.simulado) put("simulado", true)
     }
 
     // --------------------------------------------------------------- alertas

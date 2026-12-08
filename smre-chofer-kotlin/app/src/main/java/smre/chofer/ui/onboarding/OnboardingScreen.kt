@@ -83,6 +83,7 @@ fun OnboardingScreen(vm: AppViewModel) {
     var nombres by remember { mutableStateOf("") }
     var apellidos by remember { mutableStateOf("") }
     var carnet by remember { mutableStateOf("") }
+    var codigoActivacion by remember { mutableStateOf("") }
     var telefono by remember { mutableStateOf("") }
     var correo by remember { mutableStateOf("") }
     var direccion by remember { mutableStateOf("") }
@@ -166,6 +167,8 @@ fun OnboardingScreen(vm: AppViewModel) {
                     onApellidos = { apellidos = it },
                     carnet = carnet,
                     onCarnet = { carnet = it.uppercase().filter { c -> !c.isWhitespace() } },
+                    codigoActivacion = codigoActivacion,
+                    onCodigoActivacion = { codigoActivacion = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' } },
                     telefono = telefono,
                     onTelefono = { telefono = it },
                     correo = correo,
@@ -223,6 +226,8 @@ fun OnboardingScreen(vm: AppViewModel) {
                                 nombres.trim().length < 2 -> "Escriba sus nombres."
                                 apellidos.trim().length < 2 -> "Escriba sus apellidos."
                                 carnet.trim().length < 4 -> "Escriba el carnet de identidad."
+                                codigoActivacion.count { it.isLetterOrDigit() } != 8 ->
+                                    "Escriba el código de activación de 8 caracteres que le entregó el TED."
                                 telefono.isNotBlank() && !TELEFONO.matches(telefono.trim()) ->
                                     "El teléfono solo puede tener números (6 a 20)."
                                 correo.isNotBlank() && !Patterns.EMAIL_ADDRESS.matcher(correo).matches() ->
@@ -254,6 +259,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                                         domicilioDireccion = direccion,
                                         domicilioLat = la,
                                         domicilioLon = lo,
+                                        codigoActivacion = codigoActivacion,
                                     )
                                 }
                             }
@@ -306,6 +312,8 @@ private fun PasoResponsable(
     onApellidos: (String) -> Unit,
     carnet: String,
     onCarnet: (String) -> Unit,
+    codigoActivacion: String,
+    onCodigoActivacion: (String) -> Unit,
     telefono: String,
     onTelefono: (String) -> Unit,
     correo: String,
@@ -353,6 +361,14 @@ private fun PasoResponsable(
             etiqueta = "Carnet de identidad",
             placeholder = "Ej. 1234567",
             maxCaracteres = 20,
+        )
+        Spacer(Modifier.height(12.dp))
+        CampoTexto(
+            valor = codigoActivacion,
+            onValorCambio = onCodigoActivacion,
+            etiqueta = "Código de activación (se lo entrega el TED)",
+            placeholder = "Ej. K7M2-PX9Q",
+            maxCaracteres = 9,
         )
         Spacer(Modifier.height(12.dp))
         CampoTexto(

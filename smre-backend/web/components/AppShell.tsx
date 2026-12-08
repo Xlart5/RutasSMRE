@@ -13,7 +13,7 @@ import {
   IconoModulo,
 } from './Iconos';
 import UserMenu from './UserMenu';
-import { cambiarDemo, demoActivo } from '../lib/demo';
+import { cambiarDemo, demoActivo, reiniciarDemo } from '../lib/demo';
 
 // ------------------------------------------------------------------ tema
 
@@ -77,6 +77,16 @@ function BotonDemo() {
     return (
       <span className="tb-demo" role="status">
         <span className="badge badge-warn">Modo demo · datos de prueba</span>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => {
+            if (window.confirm('¿Reiniciar la demo? Vuelve al inicio de la jornada: todos en el CDL y las alertas cerradas se vuelven a abrir.')) reiniciarDemo();
+          }}
+          title="Volver al inicio de la jornada de prueba"
+        >
+          Reiniciar demo
+        </button>
         <button type="button" className="btn btn-outline btn-sm" onClick={() => cambiarDemo(false)}>
           Salir de la demo
         </button>

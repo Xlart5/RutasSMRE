@@ -129,10 +129,22 @@ export class DispositivoTokenService {
       payload.tipoDispositivo === 'cdl' || payload.rol === 'cdl';
     const consulta = esCdl
       ? 'SELECT token_version, activo FROM cdl_operadores WHERE id = $1'
-      : 'SELECT token_version, TRUE AS activo FROM dispositivos WHERE chofer_id = $1';
+      : // El celular del notario solo sirve mientras esté vinculado a un
+        // notario activo: un registro huérfano (o dado de baja) no opera.
+        `SELECT d.token_version,
+                EXISTS (SELECT 1 FROM notarios n
+                         WHERE n.chofer_id = d.chofer_id AND n.estado <> 'baja') AS activo
+           FROM dispositivos d WHERE d.chofer_id = $1`;
     const r = await this.db.pool.query(consulta, [payload.sub]);
-    if (!r.rowCount || r.rows[0].activo === false) {
+    if (!r.rowCount) {
       throw new UnauthorizedException('Dispositivo no registrado o inactivo');
+    }
+    if (r.rows[0].activo === false) {
+      throw new UnauthorizedException(
+        esCdl
+          ? 'Dispositivo no registrado o inactivo'
+          : 'Este celular no está vinculado a un notario activo. Regístrese con el código de activación que le entregó el TED.',
+      );
     }
     if (Number(payload.ver ?? 0) !== Number(r.rows[0].token_version)) {
       throw new UnauthorizedException('Token de dispositivo revocado');
